@@ -1,0 +1,123 @@
+package com.siqyin.anardictionary.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class UyghurDisplayMode(val code: String) {
+    BOTH("both"),
+    ARABIC_ONLY("arabic"),
+    LATIN_ONLY("latin");
+
+    companion object {
+        fun fromCode(code: String?): UyghurDisplayMode =
+            entries.firstOrNull { it.code == code } ?: BOTH
+    }
+}
+
+enum class AppLanguage(val tag: String) {
+    SYSTEM("system"),
+    ZH_HANS("zh-Hans"),
+    ZH_HANT("zh-Hant"),
+    EN("en"),
+    UG("ug");
+
+    companion object {
+        fun fromTag(tag: String?): AppLanguage =
+            entries.firstOrNull { it.tag == tag } ?: SYSTEM
+    }
+}
+
+enum class ThemeMode(val code: String) {
+    SYSTEM("system"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromCode(code: String?): ThemeMode =
+            entries.firstOrNull { it.code == code } ?: SYSTEM
+    }
+}
+
+data class UserPreferences(
+    val uyghurDisplayMode: UyghurDisplayMode = UyghurDisplayMode.BOTH,
+    val appLanguage: AppLanguage = AppLanguage.SYSTEM,
+    val showPronunciation: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val translateApiBaseUrl: String = DEFAULT_INDEX_TRANSLATE_BASE,
+    val translateModel: String = DEFAULT_INDEX_TRANSLATE_MODEL,
+    val translateApiKey: String = "",
+) {
+    companion object {
+        const val DEFAULT_INDEX_TRANSLATE_BASE = "https://index-translate.bilibili.com/v1"
+        const val DEFAULT_INDEX_TRANSLATE_MODEL = "Index-Translate-35B-A3B"
+        val AVAILABLE_MODELS = listOf(
+            "Index-Translate-35B-A3B",
+            "Index-Translate-9B",
+            "Index-Translate-2B",
+        )
+    }
+}
+
+private val Context.userDataStore: DataStore<Preferences> by preferencesDataStore(name = "anar_prefs")
+
+class UserPreferencesRepository(private val context: Context) {
+
+    private object Keys {
+        val UYGHUR_DISPLAY = stringPreferencesKey("uyghur_display_mode")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val SHOW_PRONUNCIATION = booleanPreferencesKey("show_pronunciation")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val TRANSLATE_API_BASE = stringPreferencesKey("translate_api_base")
+        val TRANSLATE_MODEL = stringPreferencesKey("translate_model")
+        val TRANSLATE_API_KEY = stringPreferencesKey("translate_api_key")
+    }
+
+    val preferences: Flow<UserPreferences> = context.userDataStore.data.map { prefs ->
+        UserPreferences(
+            uyghurDisplayMode = UyghurDisplayMode.fromCode(prefs[Keys.UYGHUR_DISPLAY]),
+            appLanguage = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE]),
+            showPronunciation = prefs[Keys.SHOW_PRONUNCIATION] ?: true,
+            themeMode = ThemeMode.fromCode(prefs[Keys.THEME_MODE]),
+            translateApiBaseUrl = prefs[Keys.TRANSLATE_API_BASE]
+                ?.takeIf { it.isNotBlank() }
+                ?: UserPreferences.DEFAULT_INDEX_TRANSLATE_BASE,
+            translateModel = prefs[Keys.TRANSLATE_MODEL]
+                ?.takeIf { it.isNotBlank() }
+                ?: UserPreferences.DEFAULT_INDEX_TRANSLATE_MODEL,
+            translateApiKey = prefs[Keys.TRANSLATE_API_KEY].orEmpty(),
+        )
+    }
+
+    suspend fun setUyghurDisplayMode(mode: UyghurDisplayMode) {
+        context.userDataStore.edit { it[Keys.UYGHUR_DISPLAY] = mode.code }
+    }
+
+    suspend fun setAppLanguage(language: AppLanguage) {
+        context.userDataStore.edit { it[Keys.APP_LANGUAGE] = language.tag }
+    }
+
+    suspend fun setShowPronunciation(show: Boolean) {
+        context.userDataStore.edit { it[Keys.SHOW_PRONUNCIATION] = show }
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.userDataStore.edit { it[Keys.THEME_MODE] = mode.code }
+    }
+
+    suspend fun setTranslateConfig(apiBase: String, model: String, apiKey: String) {
+        context.userDataStore.edit {
+            it[Keys.TRANSLATE_API_BASE] = apiBase.trim().trimEnd('/')
+                .ifEmpty { UserPreferences.DEFAULT_INDEX_TRANSLATE_BASE }
+            it[Keys.TRANSLATE_MODEL] = model.trim()
+                .ifEmpty { UserPreferences.DEFAULT_INDEX_TRANSLATE_MODEL }
+            it[Keys.TRANSLATE_API_KEY] = apiKey.trim()
+        }
+    }
+}

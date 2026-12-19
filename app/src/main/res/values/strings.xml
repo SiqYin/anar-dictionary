@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anar Uyghur-Chinese Dictionary</string>
+
+    <!-- Bottom navigation & top bar -->
+    <string name="nav_dictionary">Dictionary</string>
+    <string name="nav_converter">Convert</string>
+    <string name="nav_translate">Translate</string>
+    <string name="settings_title">Settings</string>
+
+    <!-- Dictionary screen -->
+    <string name="search_hint">Search Uyghur (Arabic / ULY) or Chinese (S / T)…</string>
+    <string name="clear">Clear</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="history">Recent Searches</string>
+    <string name="clear_history">Clear</string>
+    <string name="no_results">No matching entries found.</string>
+    <string name="empty_state_prompt">Enter Uyghur (Arabic or Latin ULY) or Chinese (Simplified or Traditional — auto-detected).</string>
+    <string name="empty_favorites">No bookmarked words yet.</string>
+    <string name="db_extracting">Preparing offline dictionary (%1$d%%)…</string>
+    <string name="db_ready_count">%1$s offline entries ready</string>
+    <string name="dir_uy_zh">UG → ZH</string>
+    <string name="dir_zh_uy">ZH → UG</string>
+    <string name="script_chinese">Chinese (auto S/T)</string>
+    <string name="script_uy_arabic">Uyghur (Arabic)</string>
+    <string name="script_uy_latin">Uyghur (ULY)</string>
+    <string name="pronunciation_label">Pronunciation</string>
+    <string name="ipa_label">IPA</string>
+    <string name="syllables_label">Syllables</string>
+    <string name="traditional_uyghur">Traditional Uyghur</string>
+    <string name="latin_uyghur">Latin Uyghur (ULY)</string>
+    <string name="definition_label">Definition</string>
+    <string name="copy_arabic">Copy Arabic</string>
+    <string name="copy_latin">Copy ULY</string>
+    <string name="copy_meaning">Copy Meaning</string>
+    <string name="copied">Copied to clipboard</string>
+    <string name="send_to_converter">Converter</string>
+    <string name="send_to_translate">Translate</string>
+    <string name="add_bookmark">Bookmark</string>
+    <string name="remove_bookmark">Saved</string>
+
+    <!-- Converter screen -->
+    <string name="converter_subtitle">Auto-detects Traditional Uyghur ↔ Latin ULY</string>
+    <string name="converter_input_hint">Type or paste Uyghur in Arabic script or Latin ULY…</string>
+    <string name="converter_dir_ar_to_la">Traditional Uyghur → Latin (ULY)</string>
+    <string name="converter_dir_la_to_ar">Latin (ULY) → Traditional Uyghur</string>
+    <string name="converter_output_label">Converted Result</string>
+    <string name="copy">Copy</string>
+    <string name="paste">Paste</string>
+    <string name="swap">Swap</string>
+    <string name="converter_empty_output">Conversion updates live as you type.</string>
+
+    <!-- Translate screen -->
+    <string name="translate_subtitle">Powered by Index-Translate (open source)</string>
+    <string name="input_language">Input</string>
+    <string name="output_language">Output</string>
+    <string name="lang_en">English</string>
+    <string name="lang_zh">Chinese</string>
+    <string name="lang_zh_auto_hint">Simplified / Traditional auto-accepted</string>
+    <string name="lang_zh_hans">Simplified</string>
+    <string name="lang_zh_hant">Traditional</string>
+    <string name="lang_ug">Uyghur</string>
+    <string name="ug_script_arabic">Traditional</string>
+    <string name="ug_script_latin">Latin (ULY)</string>
+    <string name="translate_constraint_note">At least one language (Input or Output) must be Uyghur.</string>
+    <string name="translate_input_hint">Enter text to translate…</string>
+    <string name="translate_button">Translate</string>
+    <string name="translating">Translating…</string>
+    <string name="translate_result_label">Translation</string>
+    <string name="translate_error_prefix">Translation failed: %1$s</string>
+    <string name="translate_network_hint">Requires internet access or a self-hosted Index-Translate endpoint.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_uyghur_display">Uyghur Display Mode</string>
+    <string name="display_both">Traditional &amp; Latin (Default)</string>
+    <string name="display_arabic_only">Traditional Uyghur Only</string>
+    <string name="display_latin_only">Latin Uyghur (ULY) Only</string>
+    <string name="settings_app_language">App Language</string>
+    <string name="app_lang_system">Follow System (Default)</string>
+    <string name="app_lang_zh_hans">简体中文</string>
+    <string name="app_lang_zh_hant">繁體中文</string>
+    <string name="app_lang_en">English</string>
+    <string name="app_lang_ug">ئۇيغۇرچە</string>
+    <string name="settings_pronunciation">Show Pronunciation Guide (IPA / Syllables)</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_translate_section">Index-Translate Settings</string>
+    <string name="settings_model">Model</string>
+    <string name="settings_api_base">API Base URL</string>
+    <string name="settings_api_key">API Key (optional)</string>
+    <string name="save">Save</string>
+    <string name="saved">Saved</string>
+    <string name="settings_about_section">About &amp; Open-Source Credits</string>
+    <string name="settings_db_stats">Offline dictionary: %1$s entries</string>
+    <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate.</string>
+</resources>

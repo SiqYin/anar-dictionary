@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">阿那禮維漢詞典</string>
+
+    <!-- Bottom navigation & top bar -->
+    <string name="nav_dictionary">詞典</string>
+    <string name="nav_converter">轉換</string>
+    <string name="nav_translate">翻譯</string>
+    <string name="settings_title">設定</string>
+
+    <!-- Dictionary screen -->
+    <string name="search_hint">輸入維吾爾語（傳統/拉丁）或中文（簡繁皆可）…</string>
+    <string name="clear">清空</string>
+    <string name="bookmarks">收藏</string>
+    <string name="history">搜尋紀錄</string>
+    <string name="clear_history">清空</string>
+    <string name="no_results">找不到相符詞條。</string>
+    <string name="empty_state_prompt">支援輸入傳統維文、拉丁維文（ULY）、簡體或繁體中文（系統自動識別簡繁，無需手動轉換）。</string>
+    <string name="empty_favorites">尚無收藏詞條。</string>
+    <string name="db_extracting">正在準備離線詞庫（%1$d%%）…</string>
+    <string name="db_ready_count">已就緒：%1$s 筆離線詞條</string>
+    <string name="dir_uy_zh">維 → 漢</string>
+    <string name="dir_zh_uy">漢 → 維</string>
+    <string name="script_chinese">中文（自動識別簡繁）</string>
+    <string name="script_uy_arabic">傳統維文</string>
+    <string name="script_uy_latin">拉丁維文（ULY）</string>
+    <string name="pronunciation_label">發音指示</string>
+    <string name="ipa_label">音標</string>
+    <string name="syllables_label">音節</string>
+    <string name="traditional_uyghur">傳統維文</string>
+    <string name="latin_uyghur">拉丁維文（ULY）</string>
+    <string name="definition_label">釋義</string>
+    <string name="copy_arabic">複製傳統維文</string>
+    <string name="copy_latin">複製拉丁維文</string>
+    <string name="copy_meaning">複製釋義</string>
+    <string name="copied">已複製到剪貼簿</string>
+    <string name="send_to_converter">文字轉換</string>
+    <string name="send_to_translate">前往翻譯</string>
+    <string name="add_bookmark">收藏</string>
+    <string name="remove_bookmark">已收藏</string>
+
+    <!-- Converter screen -->
+    <string name="converter_subtitle">自動識別傳統維文 ↔ 拉丁維文（ULY）</string>
+    <string name="converter_input_hint">請輸入或貼上傳統維文或拉丁維文（ULY）…</string>
+    <string name="converter_dir_ar_to_la">傳統維文 → 拉丁維文（ULY）</string>
+    <string name="converter_dir_la_to_ar">拉丁維文（ULY） → 傳統維文</string>
+    <string name="converter_output_label">轉換結果</string>
+    <string name="copy">複製</string>
+    <string name="paste">貼上</string>
+    <string name="swap">互換</string>
+    <string name="converter_empty_output">輸入內容後將即時自動轉換。</string>
+
+    <!-- Translate screen -->
+    <string name="translate_subtitle">內嵌開源翻譯專案 Index-Translate</string>
+    <string name="input_language">輸入語言</string>
+    <string name="output_language">輸出語言</string>
+    <string name="lang_en">英語</string>
+    <string name="lang_zh">中文</string>
+    <string name="lang_zh_auto_hint">相容簡體與繁體，直接輸入即可</string>
+    <string name="lang_zh_hans">簡體中文</string>
+    <string name="lang_zh_hant">繁體中文</string>
+    <string name="lang_ug">維吾爾語</string>
+    <string name="ug_script_arabic">傳統維文</string>
+    <string name="ug_script_latin">拉丁維文</string>
+    <string name="translate_constraint_note">約束：輸入語言與輸出語言中至少須有一個為維吾爾語。</string>
+    <string name="translate_input_hint">請輸入要翻譯的文字…</string>
+    <string name="translate_button">翻譯</string>
+    <string name="translating">正在翻譯…</string>
+    <string name="translate_result_label">翻譯結果</string>
+    <string name="translate_error_prefix">翻譯失敗：%1$s</string>
+    <string name="translate_network_hint">需要網路連線或設定自架的 Index-Translate 服務網址。</string>
+
+    <!-- Settings screen -->
+    <string name="settings_uyghur_display">維吾爾語詞彙顯示方式</string>
+    <string name="display_both">傳統維文與拉丁維文對照（預設）</string>
+    <string name="display_arabic_only">純傳統維文</string>
+    <string name="display_latin_only">純拉丁維文</string>
+    <string name="settings_app_language">介面語言</string>
+    <string name="app_lang_system">跟隨系統（預設）</string>
+    <string name="app_lang_zh_hans">简体中文</string>
+    <string name="app_lang_zh_hant">繁體中文</string>
+    <string name="app_lang_en">English</string>
+    <string name="app_lang_ug">ئۇيغۇرچە</string>
+    <string name="settings_pronunciation">顯示發音指示（音標 / 音節）</string>
+    <string name="settings_theme">外觀主題</string>
+    <string name="theme_system">跟隨系統</string>
+    <string name="theme_light">淺色</string>
+    <string name="theme_dark">深色</string>
+    <string name="settings_translate_section">Index-Translate 翻譯設定</string>
+    <string name="settings_model">模型</string>
+    <string name="settings_api_base">API 服務網址</string>
+    <string name="settings_api_key">API Key（選填）</string>
+    <string name="save">儲存</string>
+    <string name="saved">已儲存</string>
+    <string name="settings_about_section">關於與開源致謝</string>
+    <string name="settings_db_stats">離線詞庫：%1$s 筆詞條</string>
+    <string name="settings_credits">詞典資料：gheyret/Uyghur-ChineseDictionary 與 gheyret/Chinese-UyghurDictionary。文字轉換規則：gheyret/uls。簡繁轉換：OpenCC。線上翻譯：bilibili/Index-Translate。</string>
+</resources>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ئانار ئۇيغۇرچە-خەنزۇچە لۇغەت</string>
+
+    <!-- Bottom navigation & top bar -->
+    <string name="nav_dictionary">لۇغەت</string>
+    <string name="nav_converter">ئايلاندۇرۇش</string>
+    <string name="nav_translate">تەرجىمە</string>
+    <string name="settings_title">تەڭشەكلەر</string>
+
+    <!-- Dictionary screen -->
+    <string name="search_hint">ئۇيغۇرچە (ئەرەب/لاتىن) ياكى خەنزۇچە (ئاددىي/مۇرەككەپ) كىرگۈزۈڭ…</string>
+    <string name="clear">تازىلاش</string>
+    <string name="bookmarks">ساقلانمىلار</string>
+    <string name="history">ئىزدەش تارىخى</string>
+    <string name="clear_history">تازىلاش</string>
+    <string name="no_results">ماس كېلىدىغان سۆز تېپىلمىدى.</string>
+    <string name="empty_state_prompt">ئەنئەنىۋى ئۇيغۇرچە، لاتىن ئۇيغۇرچە (ULY)، ئاددىي ياكى مۇرەككەپ خەنزۇچە كىرگۈزسىڭىز سىستېما ئاپتوماتىك تونۇيدۇ.</string>
+    <string name="empty_favorites">ساقلانغان سۆز يوق.</string>
+    <string name="db_extracting">تورسىز لۇغەت تەييارلىنىۋاتىدۇ (%1$d%%)…</string>
+    <string name="db_ready_count">تەييار: %1$s سۆز</string>
+    <string name="dir_uy_zh">ئۇي → خەن</string>
+    <string name="dir_zh_uy">خەن → ئۇي</string>
+    <string name="script_chinese">خەنزۇچە (ئاپتوماتىك)</string>
+    <string name="script_uy_arabic">ئەنئەنىۋى ئۇيغۇرچە</string>
+    <string name="script_uy_latin">لاتىن ئۇيغۇرچە (ULY)</string>
+    <string name="pronunciation_label">تەلەپپۇز</string>
+    <string name="ipa_label">IPA</string>
+    <string name="syllables_label">بوغۇم</string>
+    <string name="traditional_uyghur">ئەنئەنىۋى ئۇيغۇرچە</string>
+    <string name="latin_uyghur">لاتىن ئۇيغۇرچە (ULY)</string>
+    <string name="definition_label">مەنىسى</string>
+    <string name="copy_arabic">ئەرەبچىنى كۆچۈرۈش</string>
+    <string name="copy_latin">لاتىنچىنى كۆچۈرۈش</string>
+    <string name="copy_meaning">مەنىنى كۆچۈرۈش</string>
+    <string name="copied">كۆچۈرۈلدى</string>
+    <string name="send_to_converter">ئايلاندۇرۇش</string>
+    <string name="send_to_translate">تەرجىمە</string>
+    <string name="add_bookmark">ساقلاش</string>
+    <string name="remove_bookmark">ساقلاندى</string>
+
+    <!-- Converter screen -->
+    <string name="converter_subtitle">ئەنئەنىۋى ئۇيغۇرچە ↔ لاتىن ئۇيغۇرچە (ULY)</string>
+    <string name="converter_input_hint">ئەنئەنىۋى ياكى لاتىن ئۇيغۇرچە تېكىست كىرگۈزۈڭ…</string>
+    <string name="converter_dir_ar_to_la">ئەنئەنىۋى ئۇيغۇرچە → لاتىن ئۇيغۇرچە (ULY)</string>
+    <string name="converter_dir_la_to_ar">لاتىن ئۇيغۇرچە (ULY) → ئەنئەنىۋى ئۇيغۇرچە</string>
+    <string name="converter_output_label">ئايلاندۇرۇش نەتىجىسى</string>
+    <string name="copy">كۆچۈرۈش</string>
+    <string name="paste">چاپلاش</string>
+    <string name="swap">ئالماشتۇرۇش</string>
+    <string name="converter_empty_output">كىرگۈزگەن ھامان ئاپتوماتىك ئايلاندۇرۇلىدۇ.</string>
+
+    <!-- Translate screen -->
+    <string name="translate_subtitle">ئوچۇق كودلۇق Index-Translate بىلەن</string>
+    <string name="input_language">كىرگۈزۈش تىلى</string>
+    <string name="output_language">چىقىرىش تىلى</string>
+    <string name="lang_en">ئىنگلىزچە</string>
+    <string name="lang_zh">خەنزۇچە</string>
+    <string name="lang_zh_auto_hint">ئاددىي ۋە مۇرەككەپ خەنزۇچە ئاپتوماتىك قوللىنىدۇ</string>
+    <string name="lang_zh_hans">ئاددىي خەنزۇچە</string>
+    <string name="lang_zh_hant">مۇرەككەپ خەنزۇچە</string>
+    <string name="lang_ug">ئۇيغۇرچە</string>
+    <string name="ug_script_arabic">ئەنئەنىۋى يېزىق</string>
+    <string name="ug_script_latin">لاتىن يېزىقى (ULY)</string>
+    <string name="translate_constraint_note">شەرت: كىرگۈزۈش ياكى چىقىرىش تىلىنىڭ ئاز دېگەندە بىرى ئۇيغۇرچە بولۇشى كېرەك.</string>
+    <string name="translate_input_hint">تەرجىمە قىلىدىغان تېكىستنى كىرگۈزۈڭ…</string>
+    <string name="translate_button">تەرجىمە قىلىش</string>
+    <string name="translating">تەرجىمە قىلىنىۋاتىدۇ…</string>
+    <string name="translate_result_label">تەرجىمە نەتىجىسى</string>
+    <string name="translate_error_prefix">تەرجىمە مەغلۇب بولدى: %1$s</string>
+    <string name="translate_network_hint">تور ئۇلىنىشى ياكى ئۆز مۇلازىمېتىردىكى Index-Translate ئادرېسى كېرەك.</string>
+
+    <!-- Settings screen -->
+    <string name="settings_uyghur_display">ئۇيغۇرچە سۆزلەرنى كۆرسىتىش ئۇسۇلى</string>
+    <string name="display_both">ئەنئەنىۋى ۋە لاتىن بىرگە (سۈكۈت)</string>
+    <string name="display_arabic_only">پەقەت ئەنئەنىۋى يېزىق</string>
+    <string name="display_latin_only">پەقەت لاتىن يېزىقى (ULY)</string>
+    <string name="settings_app_language">پروگرامما تىلى</string>
+    <string name="app_lang_system">سىستېمىغا ئەگىشىش (سۈكۈت)</string>
+    <string name="app_lang_zh_hans">简体中文</string>
+    <string name="app_lang_zh_hant">繁體中文</string>
+    <string name="app_lang_en">English</string>
+    <string name="app_lang_ug">ئۇيغۇرچە</string>
+    <string name="settings_pronunciation">تەلەپپۇزنى كۆرسىتىش (IPA / بوغۇم)</string>
+    <string name="settings_theme">كۆرۈنۈش ئۇسلۇبى</string>
+    <string name="theme_system">سىستېمىغا ئەگىشىش</string>
+    <string name="theme_light">يورۇق</string>
+    <string name="theme_dark">قاراڭغۇ</string>
+    <string name="settings_translate_section">Index-Translate تەڭشەكلىرى</string>
+    <string name="settings_model">مودېل</string>
+    <string name="settings_api_base">API ئادرېسى</string>
+    <string name="settings_api_key">API Key (ئىختىيارى)</string>
+    <string name="save">ساقلاش</string>
+    <string name="saved">ساقلاندى</string>
+    <string name="settings_about_section">ھەققىدە ۋە ئوچۇق كود رەھمەت</string>
+    <string name="settings_db_stats">تورسىز لۇغەت: %1$s سۆز</string>
+    <string name="settings_credits">لۇغەت سانلىق مەلۇماتى: gheyret/Uyghur-ChineseDictionary ۋە gheyret/Chinese-UyghurDictionary. يېزىق ئايلاندۇرۇش: gheyret/uls. خەنزۇچە ئاددىي/مۇرەككەپ: OpenCC. تەرجىمە: bilibili/Index-Translate.</string>
+</resources>
