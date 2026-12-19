@@ -11,7 +11,6 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.util.zip.GZIPInputStream
 
 sealed class DbInitState {
     data object Idle : DbInitState()
@@ -68,23 +67,18 @@ class DictionaryDatabaseHelper(private val context: Context) {
         val tmpFile = File(dbFile.parentFile, "$DB_NAME.tmp")
         if (tmpFile.exists()) tmpFile.delete()
 
-        val assetSize = try {
-            context.assets.openFd(ASSET_NAME).use { it.length }
-        } catch (_: Exception) {
-            -1L
-        }
-        // Estimate decompressed size (~3.2x gzip) purely for smooth UI progress bar
-        val estimatedTotal = if (assetSize > 0) assetSize * 3.2f else 60f * 1024f * 1024f
+        // AGP/aapt decompresses anar_dict.db.gz into assets/anar_dict.db inside the APK
+        val estimatedTotal = 185f * 1024f * 1024f
         var written = 0L
 
         _initState.value = DbInitState.Extracting(0f)
         context.assets.open(ASSET_NAME).use { raw ->
-            GZIPInputStream(BufferedInputStream(raw, 64 * 1024)).use { gz ->
+            BufferedInputStream(raw, 64 * 1024).use { input ->
                 BufferedOutputStream(FileOutputStream(tmpFile), 64 * 1024).use { out ->
                     val buf = ByteArray(64 * 1024)
                     var lastEmit = 0L
                     while (true) {
-                        val read = gz.read(buf)
+                        val read = input.read(buf)
                         if (read <= 0) break
                         out.write(buf, 0, read)
                         written += read
@@ -109,7 +103,8 @@ class DictionaryDatabaseHelper(private val context: Context) {
 
     companion object {
         private const val DB_NAME = "anar_dict.db"
-        private const val ASSET_NAME = "anar_dict.db.gz"
+        // AGP automatically decompresses *.gz assets and strips the .gz extension inside the APK
+        private const val ASSET_NAME = "anar_dict.db"
         private const val DB_VERSION = "1"
     }
 }
