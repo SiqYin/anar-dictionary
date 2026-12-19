@@ -29,7 +29,7 @@ class UyghurScriptConverterTest {
         assertEquals("n’g", UyghurScriptConverter.arabicToLatin("نگ"))
         assertEquals("z’h", UyghurScriptConverter.arabicToLatin("زھ"))
         assertEquals("yaxshimusiz?", UyghurScriptConverter.arabicToLatin("ياخشىمۇسىز؟"))
-        assertEquals("a, b; c", UyghurScriptConverter.arabicToLatin("ئا، ب؛ س"))
+        assertEquals("a, b; s", UyghurScriptConverter.arabicToLatin("ئا، ب؛ س"))
     }
 
     @Test
