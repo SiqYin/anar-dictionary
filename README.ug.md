@@ -5,6 +5,16 @@
   <a href="README.ug.md"><strong>[ ئۇيغۇرچە ]</strong></a>
 </p>
 
+<p align="center">
+  <img src="assets/logo-circle.png" width="140" alt="Anar Dictionary Logo" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/SiqYin/anar-dictionary/releases/latest">
+    <img src="https://img.shields.io/github/v/release/SiqYin/anar-dictionary?label=Release&color=EE1C25" alt="Latest Release" />
+  </a>
+</p>
+
 <div dir="rtl">
 
 # ئانار ئۇيغۇرچە-خەنزۇچە لۇغەت (Anar Uyghur-Chinese Dictionary)

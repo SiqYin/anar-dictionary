@@ -5,7 +5,17 @@
   <a href="README.ug.md">ئۇيغۇرچە</a>
 </p>
 
-# Anar Uyghur-Chinese Dictionary (阿那礼维汉词典)
+<p align="center">
+  <img src="assets/logo-circle.png" width="140" alt="Anar Dictionary Logo" />
+</p>
+
+<h1 align="center">Anar Uyghur-Chinese Dictionary (阿那礼维汉词典)</h1>
+
+<p align="center">
+  <a href="https://github.com/SiqYin/anar-dictionary/releases/latest">
+    <img src="https://img.shields.io/github/v/release/SiqYin/anar-dictionary?label=Release&color=EE1C25" alt="Latest Release" />
+  </a>
+</p>
 
 An **offline Uyghur–Chinese / Chinese–Uyghur dictionary, bidirectional Uyghur script converter, and Index-Translate powered translator** for Android, built with Kotlin, Jetpack Compose, and Material 3. No login required; dictionary search and script conversion work 100% offline.
 

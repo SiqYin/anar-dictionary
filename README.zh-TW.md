@@ -5,7 +5,17 @@
   <a href="README.ug.md">ئۇيغۇرچە</a>
 </p>
 
-# 阿那禮維漢詞典 (Anar Uyghur-Chinese Dictionary)
+<p align="center">
+  <img src="assets/logo-circle.png" width="140" alt="阿那禮維漢詞典 Logo" />
+</p>
+
+<h1 align="center">阿那禮維漢詞典 (Anar Uyghur-Chinese Dictionary)</h1>
+
+<p align="center">
+  <a href="https://github.com/SiqYin/anar-dictionary/releases/latest">
+    <img src="https://img.shields.io/github/v/release/SiqYin/anar-dictionary?label=Release&color=EE1C25" alt="Latest Release" />
+  </a>
+</p>
 
 一款基於開源詞庫建置的 **Android 離線維漢／漢維雙向詞典、傳統／拉丁維文互轉與 Index-Translate 翻譯應用程式**。採用 Kotlin + Jetpack Compose + Material 3 開發，無需登入，核心詞典與文字轉換完全離線可用。
 
