@@ -215,6 +215,59 @@ class DictionaryRepository(context: Context) {
             )
         }
 
+    private fun isKnownRoot(db: SQLiteDatabase, word: String): Boolean {
+        return try {
+            db.rawQuery("SELECT 1 FROM lexicon WHERE word = ? LIMIT 1", arrayOf(word))
+                .use { it.moveToFirst() }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun lookupLexiconPos(db: SQLiteDatabase, word: String): String? {
+        try {
+            db.rawQuery("SELECT pos FROM lexicon WHERE word = ? LIMIT 1", arrayOf(word)).use { c ->
+                if (c.moveToFirst()) return c.getString(0)?.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            // Fall through to entries table
+        }
+        // Secondary check for single-word lexical entries absent from imlalughet
+        if (word.contains(' ') || word.length < 2) return null
+        return try {
+            db.rawQuery(
+                "SELECT pos FROM entries WHERE ug = ? AND pos IN ('noun','verb','pronoun') ORDER BY rank_score ASC LIMIT 1",
+                arrayOf(word),
+            ).use { c ->
+                if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun lookupLexiconVariant(db: SQLiteDatabase, surface: String): Pair<String, String>? {
+        return try {
+            db.rawQuery(
+                "SELECT lemma, tag_id FROM lexicon_variants WHERE surface = ? LIMIT 1",
+                arrayOf(surface),
+            ).use { c ->
+                if (c.moveToFirst()) c.getString(0) to c.getString(1) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun analyzeTokenVerified(db: SQLiteDatabase, rawToken: String): Pair<MorphAnalysis, String>? {
+        return UyghurMorphology.analyzeVerified(
+            rawWord = rawToken,
+            isKnownRoot = { isKnownRoot(db, it) },
+            lookupLexiconPos = { lookupLexiconPos(db, it) },
+            lookupVariant = { lookupLexiconVariant(db, it) },
+        )
+    }
+
     private fun collectMorphMatches(
         db: SQLiteDatabase,
         seen: MutableSet<Long>,
@@ -223,27 +276,45 @@ class DictionaryRepository(context: Context) {
         cc: ChineseConverter,
         queryToken: String,
     ): MorphSearchMatch? {
-        val analyses = UyghurMorphology.analyze(queryToken)
-        for (analysis in analyses) {
-            for (lemma in analysis.candidateLemmas) {
-                val before = out.size
-                collect(
-                    db, seen, out, minOf(limit, before + 12), cc,
-                    "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 12",
-                    arrayOf(lemma),
-                )
-                if (out.size > before) {
-                    return MorphSearchMatch(
-                        surfaceArabic = analysis.original,
-                        surfaceLatin = UyghurScriptConverter.arabicToLatin(analysis.original),
-                        lemmaArabic = lemma,
-                        lemmaLatin = UyghurScriptConverter.arabicToLatin(lemma),
-                        parts = analysis.parts,
-                    )
-                }
+        val verified = analyzeTokenVerified(db, queryToken) ?: return null
+        val (analysis, lemma) = verified
+        val before = out.size
+        collect(
+            db, seen, out, minOf(limit, before + 12), cc,
+            "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 12",
+            arrayOf(lemma),
+        )
+        return MorphSearchMatch(
+            surfaceArabic = analysis.original,
+            surfaceLatin = UyghurScriptConverter.arabicToLatin(analysis.original),
+            lemmaArabic = lemma,
+            lemmaLatin = UyghurScriptConverter.arabicToLatin(lemma),
+            parts = analysis.parts,
+        )
+    }
+
+    suspend fun analyzePhraseTokens(ugPhrase: String): Map<String, MorphAnalysis?> =
+        withContext(Dispatchers.IO) {
+            val db = dictDbHelper.ensureReady()
+            val out = LinkedHashMap<String, MorphAnalysis?>()
+            for (raw in ugPhrase.split(Regex("\\s+"))) {
+                val cleaned = cleanWordToken(raw)
+                if (cleaned.isEmpty() || cleaned in out) continue
+                out[cleaned] = analyzeTokenVerified(db, cleaned)?.first
             }
+            out
         }
-        return null
+
+    suspend fun getLexiconPossHint(ug: String): String = withContext(Dispatchers.IO) {
+        val db = dictDbHelper.ensureReady()
+        val norm = UyghurScriptConverter.normalizeArabic(ug).trim()
+        try {
+            db.rawQuery("SELECT poss_hint FROM lexicon WHERE word = ? LIMIT 1", arrayOf(norm)).use { c ->
+                if (c.moveToFirst()) c.getString(0).orEmpty() else ""
+            }
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     suspend fun getCulturalNote(noteKey: String, localeTag: String): String? =
@@ -282,7 +353,7 @@ class DictionaryRepository(context: Context) {
         val cc = getChineseConverter()
         val seen = HashSet<Long>()
         val results = mutableListOf<DictEntry>()
-        val analyses = UyghurMorphology.analyze(arabic)
+        val verified = analyzeTokenVerified(db, arabic)
 
         // 1. Exact lookup first
         if (arabic.isNotEmpty()) {
@@ -293,21 +364,15 @@ class DictionaryRepository(context: Context) {
             )
         }
 
-        // 2. Try analyzed lemmas (also attach matching analysis even if surface form had an entry)
-        var matchedAnalysis: MorphAnalysis? = null
-        for (a in analyses) {
-            if (results.size >= 8) break
-            for (lemma in a.candidateLemmas) {
-                if (lemma == arabic) continue
-                val before = results.size
+        // 2. Also surface verified base lemma entries (NEVER unverified mechanical guesses!)
+        if (verified != null && results.size < 8) {
+            val lemma = verified.second
+            if (lemma != arabic) {
                 collect(
                     db, seen, results, 8, cc,
                     "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 6",
                     arrayOf(lemma),
                 )
-                if (results.size > before && matchedAnalysis == null) {
-                    matchedAnalysis = a
-                }
             }
         }
 
@@ -315,7 +380,7 @@ class DictionaryRepository(context: Context) {
             rawToken = token,
             cleanArabic = arabic,
             cleanLatin = latin,
-            analysis = matchedAnalysis ?: analyses.firstOrNull { it.parts.size > 1 },
+            analysis = verified?.first,
             entries = results,
         )
     }
@@ -338,11 +403,10 @@ class DictionaryRepository(context: Context) {
         for (tok in tokens) {
             val ar = UyghurScriptConverter.normalizeArabic(tok)
             val lat = UyghurScriptConverter.arabicToLatin(ar)
-            val analyses = UyghurMorphology.analyze(ar)
+            val verified = analyzeTokenVerified(db, ar)
             var matchedEntry: DictEntry? = null
-            var matchedAnalysis: MorphAnalysis? = null
 
-            // Prefer analyzed lemma gloss if it exists, otherwise exact token
+            // Prefer exact entry gloss first
             val temp = mutableListOf<DictEntry>()
             val seen = HashSet<Long>()
             collect(
@@ -352,31 +416,16 @@ class DictionaryRepository(context: Context) {
             )
             matchedEntry = temp.firstOrNull()
 
-            if (matchedEntry == null) {
-                for (a in analyses) {
-                    for (lemma in a.candidateLemmas) {
-                        val lTemp = mutableListOf<DictEntry>()
-                        val lSeen = HashSet<Long>()
-                        collect(
-                            db, lSeen, lTemp, 3, cc,
-                            "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
-                            arrayOf(lemma),
-                        )
-                        if (lTemp.isNotEmpty()) {
-                            matchedEntry = lTemp.first()
-                            matchedAnalysis = a
-                            break
-                        }
-                    }
-                    if (matchedEntry != null) break
-                }
-            } else if (analyses.isNotEmpty()) {
-                for (a in analyses) {
-                    if (a.candidateLemmas.any { it != ar && hasExactUg(db, it) }) {
-                        matchedAnalysis = a
-                        break
-                    }
-                }
+            // If no exact entry (or only verified inflected form), look up verified lemma gloss
+            if (matchedEntry == null && verified != null) {
+                val lTemp = mutableListOf<DictEntry>()
+                val lSeen = HashSet<Long>()
+                collect(
+                    db, lSeen, lTemp, 3, cc,
+                    "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
+                    arrayOf(verified.second),
+                )
+                matchedEntry = lTemp.firstOrNull()
             }
 
             val gloss = if (matchedEntry != null) {
@@ -385,7 +434,7 @@ class DictionaryRepository(context: Context) {
             } else {
                 ""
             }
-            out.add(LiteralTokenGloss(ar, lat, gloss, matchedAnalysis))
+            out.add(LiteralTokenGloss(ar, lat, gloss, verified?.first))
         }
         out
     }

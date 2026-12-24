@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ExpandLess
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AssistChip
@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
+import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
 import com.siqyin.anardictionary.core.uyghur.MorphemeRole
 import com.siqyin.anardictionary.core.uyghur.UyghurMorphology
@@ -136,6 +137,8 @@ fun DictionaryScreen(
     onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
     onLookupToken: suspend (token: String) -> WordTokenLookup,
     onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
+    onGetLexiconPossHint: suspend (ug: String) -> String,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
     onNotify: (String) -> Unit,
@@ -428,6 +431,8 @@ fun DictionaryScreen(
                 },
                 onLoadCulturalNote = onLoadCulturalNote,
                 onBuildLiteralBreakdown = onBuildLiteralBreakdown,
+                onAnalyzePhraseTokens = onAnalyzePhraseTokens,
+                onGetLexiconPossHint = onGetLexiconPossHint,
                 onGetCachedAiExplanation = onGetCachedAiExplanation,
                 onGenerateAiExplanation = onGenerateAiExplanation,
             )
@@ -648,7 +653,7 @@ private fun DictEntryCard(
                     }
                     if (entry.noteKey.isNotEmpty()) {
                         Icon(
-                            imageVector = Icons.Outlined.MenuBook,
+                            imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.size(15.dp).align(Alignment.CenterVertically),
@@ -774,6 +779,8 @@ private fun EntryDetailSheet(
     onWordTokenClick: (String) -> Unit,
     onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
     onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
+    onGetLexiconPossHint: suspend (ug: String) -> String,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
 ) {
@@ -791,8 +798,11 @@ private fun EntryDetailSheet(
     val isMultiWord = rawTokens.size > 1
     val showInsightCard = entry.noteKey.isNotEmpty() || isMultiWord ||
         entry.pos in setOf("idiom", "proverb", "phrase", "gloss") || entry.tags.isNotEmpty()
-    val paradigm = remember(entry.ug, entry.pos) {
-        if (isMultiWord) null else UyghurMorphology.generateParadigm(entry.ug, entry.pos)
+
+    var tokenAnalyses by remember(entry.id) { mutableStateOf<Map<String, MorphAnalysis?>>(emptyMap()) }
+    var possHint by remember(entry.id) { mutableStateOf("") }
+    val paradigm = remember(entry.ug, entry.pos, possHint) {
+        if (isMultiWord) null else UyghurMorphology.generateParadigm(entry.ug, entry.pos, possHint)
     }
 
     var insightExpanded by remember(entry.id) { mutableStateOf(entry.noteKey.isNotEmpty()) }
@@ -808,7 +818,10 @@ private fun EntryDetailSheet(
             culturalNote = onLoadCulturalNote(entry.noteKey, localeTag)
         }
         if (isMultiWord) {
+            tokenAnalyses = onAnalyzePhraseTokens(entry.ug)
             literalBreakdown = onBuildLiteralBreakdown(entry.ug, useTraditionalChinese)
+        } else {
+            possHint = onGetLexiconPossHint(entry.ug)
         }
         aiExplanation = onGetCachedAiExplanation(entry.id, localeTag)
     }
@@ -896,8 +909,10 @@ private fun EntryDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         rawTokens.forEach { tok ->
+                            val clean = tok.trim().trim('،', ',', '؛', ';', '؟', '?', '.', '!', '(', ')', '（', '）', '«', '»', '"', '\'', '—', '-', '：', ':')
                             HyperlinkedWordChip(
                                 tokenArabic = tok,
+                                analysis = tokenAnalyses[clean],
                                 isRtl = true,
                                 onClick = { onWordTokenClick(tok) },
                             )
@@ -912,8 +927,10 @@ private fun EntryDetailSheet(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         rawTokens.forEach { tok ->
+                            val clean = tok.trim().trim('،', ',', '؛', ';', '؟', '?', '.', '!', '(', ')', '（', '）', '«', '»', '"', '\'', '—', '-', '：', ':')
                             HyperlinkedWordChip(
                                 tokenArabic = tok,
+                                analysis = tokenAnalyses[clean],
                                 isRtl = false,
                                 onClick = { onWordTokenClick(tok) },
                             )
@@ -1009,7 +1026,7 @@ private fun EntryDetailSheet(
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.MenuBook,
+                                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.tertiary,
                                 modifier = Modifier.size(18.dp),
@@ -1304,24 +1321,19 @@ private fun EntryDetailSheet(
 }
 
 /**
- * Clickable word chip inside a multi-word entry. Inline-colors analyzed suffixes so
- * morpheme structure is immediately visible before even tapping the word.
+ * Clickable word chip inside a multi-word entry. Receives ONLY lexicon-verified
+ * morphological analysis from `DictionaryRepository` — never slices base roots!
  */
 @Composable
 private fun HyperlinkedWordChip(
     tokenArabic: String,
+    analysis: MorphAnalysis?,
     isRtl: Boolean,
     onClick: () -> Unit,
 ) {
-    val clean = remember(tokenArabic) {
-        tokenArabic.trim().trim('،', ',', '؛', ';', '؟', '?', '.', '!', '(', ')', '«', '»', '"', '\'')
-    }
-    val analysis = remember(clean) {
-        UyghurMorphology.analyze(clean).firstOrNull { it.parts.size > 1 }
-    }
     val stemColor = MaterialTheme.colorScheme.primary
     val suffixColor = morphemeColor(analysis?.parts?.lastOrNull()?.role ?: MorphemeRole.CASE)
-    val bgColor = if (analysis != null) {
+    val bgColor = if (analysis != null && analysis.parts.size > 1) {
         morphemeContainerColor(analysis.parts.lastOrNull()?.role ?: MorphemeRole.CASE).copy(alpha = 0.3f)
     } else {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
@@ -1356,7 +1368,7 @@ private fun HyperlinkedWordChip(
             .clip(RoundedCornerShape(12.dp))
             .border(
                 width = 1.dp,
-                color = (if (analysis != null) suffixColor else stemColor).copy(alpha = 0.35f),
+                color = (if (analysis != null && analysis.parts.size > 1) suffixColor else stemColor).copy(alpha = 0.35f),
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick),

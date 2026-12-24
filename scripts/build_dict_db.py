@@ -272,7 +272,9 @@ RE_TRAILING_PINYIN_STRICT = re.compile(
 )
 RE_ZH_HEAD_WITH_UG_BODY_TAG = re.compile(r"<p[^>]*>(.*?)</p>", re.S | re.I)
 RE_BRACKET_TAGS = re.compile(r"【([^】]{1,16})】")
-RE_IMLA_LINE = re.compile(r"^([^\s(=<]+)\s*(?:\(([^)]+)\))?\s*(?:<([^>]+)>)?")
+RE_IMLA_LINE = re.compile(
+    r"^([^\s(=<]+)\s*(?:\(([^)]+)\))?\s*(?:\(([^)]+)\))?\s*(?:<([^>]+)>)?"
+)
 
 
 def normalize_ug(text: str) -> str:
@@ -382,18 +384,20 @@ def extract_zh_and_pinyin(segment: str) -> tuple[str, str]:
     return seg, ""
 
 
-def load_imlalughet() -> tuple[dict[str, str], set[str]]:
-    """Download gheyret/imlalughet main.zip and parse POS & archaic markers."""
+def load_imlalughet() -> tuple[dict[str, str], set[str], list[tuple[str, str, str, int]], list[tuple[str, str, str]]]:
+    """Download gheyret/imlalughet main.zip and parse POS, archaic markers, lexicon roots, and official possessive variants."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     if not IMLA_ZIP_PATH.exists() or IMLA_ZIP_PATH.stat().st_size < 10_000:
         print("Downloading gheyret/imlalughet (main.zip) ...")
-        req = urllib.request.Request(IMLA_ZIP_URL, headers={"User-Agent": "anar-dictionary-builder/1.1"})
+        req = urllib.request.Request(IMLA_ZIP_URL, headers={"User-Agent": "anar-dictionary-builder/1.1.1"})
         with urllib.request.urlopen(req, timeout=60) as resp, open(IMLA_ZIP_PATH, "wb") as out:
             shutil.copyfileobj(resp, out)
         print(f"  -> {IMLA_ZIP_PATH.stat().st_size / 1024:.1f} KB")
 
     pos_map: dict[str, str] = {}
     archaic_set: set[str] = set()
+    lexicon_map: dict[str, tuple[str, str, int]] = {}  # word -> (pos, poss_hint, is_archaic)
+    variants_map: dict[str, tuple[str, str]] = {}      # surface -> (lemma, tag_id)
     pos_kw = {
         "تۇرغۇن": "noun",
         "پېئىل": "verb",
@@ -409,31 +413,71 @@ def load_imlalughet() -> tuple[dict[str, str], set[str]]:
             raw = zf.read(name).decode("utf-8", errors="replace").lstrip("\ufeff")
             for line in raw.splitlines():
                 line = line.strip()
-                if not line:
+                if not line or "=" in line:
                     continue
                 m = RE_IMLA_LINE.match(line)
                 if not m:
                     continue
                 raw_head = m.group(1)
-                word = normalize_ug(raw_head.rstrip("-"))
-                pos_raw = m.group(2) or ""
-                tag_raw = m.group(3) or ""
-                if not word or not has_arabic(word):
-                    continue
-                if "قەدىمكى" in tag_raw:
-                    archaic_set.add(word)
+                g2 = m.group(2) or ""
+                g3 = m.group(3) or ""
+                tag_raw = m.group(4) or ""
+
+                matched_pos = ""
+                poss_hint = ""
                 for k, v in pos_kw.items():
-                    if k in pos_raw:
-                        if v == "verb" and not (word.endswith("ماق") or word.endswith("مەك")):
-                            # imlalughet lists verb stems with trailing hyphen; skip stem overwrite if infinitive exists
-                            pos_map.setdefault(word + "ماق", "verb")
-                            pos_map.setdefault(word + "مەك", "verb")
-                        else:
-                            pos_map.setdefault(word, v)
+                    if k in g2:
+                        matched_pos = v
+                        break
+                    if k in g3:
+                        matched_pos = v
+                        poss_hint = normalize_ug(g2)
                         break
 
-    print(f"Loaded imlalughet: pos_entries={len(pos_map):,}, archaic_entries={len(archaic_set):,}")
-    return pos_map, archaic_set
+                word = normalize_ug(raw_head.rstrip("-"))
+                if not word or not has_arabic(word):
+                    continue
+                is_arch = 1 if "قەدىمكى" in tag_raw else 0
+                if is_arch:
+                    archaic_set.add(word)
+                if not matched_pos:
+                    continue
+
+                if matched_pos == "verb" and raw_head.endswith("-"):
+                    pos_map.setdefault(word + "ماق", "verb")
+                    pos_map.setdefault(word + "مەك", "verb")
+                    lexicon_map.setdefault(word + "ماق", ("verb", "", is_arch))
+                    lexicon_map.setdefault(word + "مەك", ("verb", "", is_arch))
+                else:
+                    pos_map.setdefault(word, matched_pos)
+                    prev = lexicon_map.get(word)
+                    if prev is None or (poss_hint and not prev[1]):
+                        lexicon_map[word] = (matched_pos, poss_hint or (prev[1] if prev else ""), is_arch or (prev[2] if prev else 0))
+
+                    if poss_hint:
+                        forms = [normalize_ug(f.strip()) for f in re.split(r"[،,]+", poss_hint) if f.strip()]
+                        if len(forms) == 3:
+                            for form_s, tid in zip(forms, ("poss_1sg", "poss_2sg", "poss_3")):
+                                if form_s != word and len(form_s) >= 2 and " " not in form_s:
+                                    variants_map.setdefault(form_s, (word, tid))
+                        elif len(forms) == 1:
+                            form_s = forms[0]
+                            if form_s != word and len(form_s) >= 2 and " " not in form_s:
+                                variants_map.setdefault(form_s, (word, "poss_3"))
+
+    # Add core pronouns and curated classical literary lemmas
+    for pron in CORE_PRONOUNS:
+        lexicon_map[pron] = ("pronoun", "", 0)
+    for lit_word in ("ئاناسىر", "ئەناسىر"):
+        lexicon_map.setdefault(lit_word, ("noun", "", 1))
+
+    lexicon_rows = [(w, p, h, a) for w, (p, h, a) in lexicon_map.items()]
+    variant_rows = [(s, lem, tid) for s, (lem, tid) in variants_map.items()]
+    print(
+        f"Loaded imlalughet: pos_entries={len(pos_map):,}, archaic_entries={len(archaic_set):,}, "
+        f"lexicon={len(lexicon_rows):,}, variants={len(variant_rows):,}"
+    )
+    return pos_map, archaic_set, lexicon_rows, variant_rows
 
 
 def classify_entry(
@@ -703,7 +747,11 @@ def copy_opencc_assets() -> None:
         shutil.copy2(src_dir / fname, dst)
 
 
-def build_sqlite(enriched_rows: list[tuple]) -> None:
+def build_sqlite(
+    enriched_rows: list[tuple],
+    lexicon_rows: list[tuple[str, str, str, int]],
+    variant_rows: list[tuple[str, str, str]],
+) -> None:
     if RAW_DB_PATH.exists():
         RAW_DB_PATH.unlink()
     conn = sqlite3.connect(str(RAW_DB_PATH))
@@ -742,6 +790,25 @@ def build_sqlite(enriched_rows: list[tuple]) -> None:
             )
             """
         )
+        cur.execute(
+            """
+            CREATE TABLE lexicon (
+                word TEXT PRIMARY KEY,
+                pos TEXT NOT NULL,
+                poss_hint TEXT NOT NULL DEFAULT '',
+                is_archaic INTEGER NOT NULL DEFAULT 0
+            )
+            """
+        )
+        cur.execute(
+            """
+            CREATE TABLE lexicon_variants (
+                surface TEXT PRIMARY KEY,
+                lemma TEXT NOT NULL,
+                tag_id TEXT NOT NULL
+            )
+            """
+        )
         cur.executemany(
             """
             INSERT INTO entries (dir, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key)
@@ -759,6 +826,20 @@ def build_sqlite(enriched_rows: list[tuple]) -> None:
                 for k, v in CULTURAL_NOTES.items()
             ],
         )
+        cur.executemany(
+            """
+            INSERT INTO lexicon (word, pos, poss_hint, is_archaic)
+            VALUES (?, ?, ?, ?)
+            """,
+            lexicon_rows,
+        )
+        cur.executemany(
+            """
+            INSERT INTO lexicon_variants (surface, lemma, tag_id)
+            VALUES (?, ?, ?)
+            """,
+            variant_rows,
+        )
         cur.execute("CREATE INDEX idx_entries_ug ON entries(ug)")
         cur.execute("CREATE INDEX idx_entries_uly_ascii ON entries(uly_ascii)")
         cur.execute("CREATE INDEX idx_entries_zh_sc ON entries(zh_sc)")
@@ -774,21 +855,29 @@ def verify_db() -> None:
     try:
         cur = conn.cursor()
         total = cur.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
-        print(f"\n=== DB v2 Audit & Verification ===")
-        print(f"Total entries: {total:,}")
+        lex_cnt = cur.execute("SELECT COUNT(*) FROM lexicon").fetchone()[0]
+        var_cnt = cur.execute("SELECT COUNT(*) FROM lexicon_variants").fetchone()[0]
+        print(f"\n=== DB v3 Audit & Verification ===")
+        print(f"Total entries: {total:,} | lexicon: {lex_cnt:,} | lexicon_variants: {var_cnt:,}")
         for pos, cnt in cur.execute("SELECT pos, COUNT(*) FROM entries GROUP BY pos ORDER BY COUNT(*) DESC"):
             print(f"  pos={pos:<14} {cnt:,}")
         linked = cur.execute("SELECT COUNT(*) FROM entries WHERE note_key != ''").fetchone()[0]
         print(f"Entries linked to cultural_notes: {linked:,}")
-        for nk, cnt in cur.execute("SELECT note_key, COUNT(*) FROM entries WHERE note_key != '' GROUP BY note_key ORDER BY COUNT(*) DESC"):
-            print(f"  note_key={nk:<18} {cnt:,}")
+
+        print("\nSpot-check lexicon roots:")
+        for w in ("بەش", "ياخشى", "تەڭگە", "كۈمۈش", "سۇ", "ئاغىز", "ئاناسىر"):
+            print(" ", w, "->", cur.execute("SELECT pos, poss_hint, is_archaic FROM lexicon WHERE word=?", (w,)).fetchone())
+
+        print("\nSpot-check lexicon_variants:")
+        for s in ("ئاغزى", "ئىلمى", "سۈيى", "بەشى"):
+            print(" ", s, "->", cur.execute("SELECT lemma, tag_id FROM lexicon_variants WHERE surface=?", (s,)).fetchone())
 
         print("\nTop 6 entries for 水 (sorted by rank_score ASC):")
         for r in cur.execute("SELECT dir, ug, pos, rank_score, note_key FROM entries WHERE zh_sc='水' ORDER BY rank_score ASC, length(ug) ASC LIMIT 6"):
             print(" ", r)
 
-        print("\nCheck بەش ئاناسىرنىڭ بىرى:")
-        for r in cur.execute("SELECT dir, ug, zh_sc, pos, rank_score, note_key FROM entries WHERE uly_ascii='besh anasirning biri'"):
+        print("\nCheck بەش ئاناسىرنىڭ بىرى & ئاناسىر:")
+        for r in cur.execute("SELECT dir, ug, zh_sc, pos, rank_score, note_key FROM entries WHERE uly_ascii IN ('besh anasirning biri', 'anasir')"):
             print(" ", r)
     finally:
         conn.close()
@@ -800,7 +889,7 @@ def main() -> int:
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
     t2s = opencc.OpenCC("t2s")
-    imla_pos, archaic_set = load_imlalughet()
+    imla_pos, archaic_set, lexicon_rows, variant_rows = load_imlalughet()
 
     dedup: dict[tuple[int, str, str], tuple] = {}
     total_parsed = total_skipped = 0
@@ -839,21 +928,31 @@ def main() -> int:
     print(f"Parse summary: ok={total_parsed:,}, skipped={total_skipped:,}, unique={len(dedup):,}")
     print("=== Auditing & Classifying all entries ===")
     enriched: list[tuple] = []
+    has_anasir = False
     for dir_val, ug, uly_ascii, zh_sc, pinyin, body in dedup.values():
+        if ug == "ئاناسىر":
+            has_anasir = True
         pos, tags, rank_score, note_key = classify_entry(
             dir_val, ug, zh_sc, body, imla_pos, archaic_set
         )
         enriched.append((dir_val, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key))
 
+    if not has_anasir:
+        enriched.append((
+            0, "ئاناسىر", "anasir", "元素", "",
+            "元素；要素（源自阿拉伯语 عناصر，常用于“五行” بەش ئاناسىر、“四行” تۆت ئاناسىر）",
+            "noun", "culture", 10, "five_elements",
+        ))
+
     enriched.sort(key=lambda r: (r[0], r[8], r[3] if r[0] == 1 else r[1]))
 
-    print("=== Building SQLite DB v2 ===")
-    build_sqlite(enriched)
+    print("=== Building SQLite DB v3 ===")
+    build_sqlite(enriched, lexicon_rows, variant_rows)
     raw_mb = RAW_DB_PATH.stat().st_size / 1024 / 1024
     with open(RAW_DB_PATH, "rb") as f_in, gzip.open(GZ_DB_PATH, "wb", compresslevel=9) as f_out:
         shutil.copyfileobj(f_in, f_out, length=1024 * 1024)
     gz_mb = GZ_DB_PATH.stat().st_size / 1024 / 1024
-    print(f"Final DB v2: raw={raw_mb:.2f} MB, gzip={gz_mb:.2f} MB")
+    print(f"Final DB v3: raw={raw_mb:.2f} MB, gzip={gz_mb:.2f} MB")
 
     verify_db()
     copy_opencc_assets()

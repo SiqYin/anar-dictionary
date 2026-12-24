@@ -8,65 +8,186 @@ import org.junit.Test
 
 class UyghurMorphologyTest {
 
-    @Test
-    fun inflectedAnalysisResolvesBaseLemmas() {
-        val anasir = UyghurMorphology.analyze("ئاناسىرنىڭ")
-        assertTrue(anasir.any { "ئاناسىر" in it.candidateLemmas })
-        assertTrue(anasir.any { it.parts.any { p -> p.tagId == "case_gen" } })
+    // Test fixture mimicking the real `lexicon` and `lexicon_variants` tables from DB v3
+    private val testLexicon: Map<String, String> = mapOf(
+        // Tricky -sh roots
+        "بەش" to "noun",
+        "باش" to "noun",
+        "تاش" to "noun",
+        "قۇش" to "noun",
+        "ياش" to "noun",
+        "قىش" to "noun",
+        "ئىش" to "noun",
+        "كۈمۈش" to "noun",
+        "تۇرمۇش" to "noun",
+        "ئېقىش" to "noun",
+        // Tricky -i roots
+        "ياخشى" to "noun",
+        "يېڭى" to "noun",
+        "ئىككى" to "noun",
+        // Tricky -m / -ng roots
+        "بىلىم" to "noun",
+        "ئىلىم" to "noun",
+        "ئادەم" to "noun",
+        "مۇھىم" to "noun",
+        "كەڭ" to "noun",
+        "چوڭ" to "noun",
+        "تەڭ" to "noun",
+        // Tricky -ge / -da / -de / -te / -q roots
+        "تەڭگە" to "noun",
+        "دادا" to "noun",
+        "ھەدە" to "noun",
+        "ئانا" to "noun",
+        "ئالما" to "noun",
+        "بالا" to "noun",
+        "سېرىق" to "noun",
+        "ئالتە" to "noun",
+        "يەتتە" to "noun",
+        // Genuine roots for positive inflection checks
+        "پۇل" to "noun",
+        "تەركىب" to "noun",
+        "نەرسە" to "noun",
+        "مەكتەپ" to "noun",
+        "سۇ" to "noun",
+        "بىر" to "noun",
+        "ئاناسىر" to "noun",
+        "ئاغىز" to "noun",
+        "ئارمىيە" to "noun",
+        "سۇيۇق" to "noun",
+        // Verbs & Pronouns
+        "بەرمەك" to "verb",
+        "ئوقۇماق" to "verb",
+        "دېمەك" to "verb",
+        "كەلمەك" to "verb",
+        "مەن" to "pronoun",
+        "سەن" to "pronoun",
+    )
 
-        val mektep = UyghurMorphology.analyze("مەكتەپلىرىمىزدە")
-        assertTrue(mektep.any { "مەكتەپ" in it.candidateLemmas })
+    private val testVariants: Map<String, Pair<String, String>> = mapOf(
+        "ئاغزى" to ("ئاغىز" to "poss_3"),
+        "ئىلمى" to ("ئىلىم" to "poss_3"),
+        "سۈيى" to ("سۇ" to "poss_3"),
+        "سۈيۈم" to ("سۇ" to "poss_1sg"),
+        "سۈيۈڭ" to ("سۇ" to "poss_2sg"),
+        "بەشى" to ("بەش" to "poss_3"),
+        "ئارمىيەسى" to ("ئارمىيە" to "poss_3"),
+    )
 
-        val almilar = UyghurMorphology.analyze("ئالمىلار")
-        assertTrue(almilar.any { "ئالما" in it.candidateLemmas })
-
-        val berimen = UyghurMorphology.analyze("بېرىمەن")
-        assertTrue(berimen.any { "بەرمەك" in it.candidateLemmas })
-
-        val beriwatimen = UyghurMorphology.analyze("بېرىۋاتىمەن")
-        assertTrue(beriwatimen.any { "بەرمەك" in it.candidateLemmas })
-
-        val manga = UyghurMorphology.analyze("ماڭا")
-        assertTrue(manga.any { "مەن" in it.candidateLemmas })
-
-        val suyi = UyghurMorphology.analyze("سۈيى")
-        assertTrue(suyi.any { "سۇ" in it.candidateLemmas })
-
-        val biri = UyghurMorphology.analyze("بىرى")
-        assertTrue(biri.any { "بىر" in it.candidateLemmas })
+    private fun verified(word: String): Pair<MorphAnalysis, String>? {
+        return UyghurMorphology.analyzeVerified(
+            rawWord = word,
+            isKnownRoot = { it in testLexicon },
+            lookupLexiconPos = { testLexicon[it] },
+            lookupVariant = { testVariants[it] },
+        )
     }
 
     @Test
-    fun nominalParadigmHandlesHarmonyDativeAndRaising() {
+    fun baseRootsNeverGetMechanicallySliced() {
+        val trickyRoots = listOf(
+            // -sh endings
+            "بەش", "باش", "تاش", "قۇش", "ياش", "قىش", "ئىش", "كۈمۈش", "تۇرمۇش", "ئېقىش",
+            // -i endings
+            "ياخشى", "يېڭى", "ئىككى",
+            // -m / -ng endings
+            "بىلىم", "ئىلىم", "ئادەم", "مۇھىم", "كەڭ", "چوڭ", "تەڭ",
+            // -ge / -da / -de / -te / -q endings
+            "تەڭگە", "دادا", "ھەدە", "ئانا", "ئالما", "بالا", "سېرىق", "ئالتە", "يەتتە",
+            // other clean roots
+            "پۇل", "تەركىب", "نەرسە", "سۇيۇق", "سۇ", "بىر", "ئاناسىر",
+        )
+        for (root in trickyRoots) {
+            val res = verified(root)
+            assertNull("FALSE POSITIVE on base root '$root': got ${res?.first?.parts}", res)
+        }
+    }
+
+    @Test
+    fun unverifiedFakeWordsReturnNull() {
+        // Fake words ending in -ى / -ش / -دا / -نىڭ whose stems are NOT in lexicon
+        for (fake in listOf("قالىمى", "بازىرى", "دالداش", "قۇرۇش", "زاماقنىڭ")) {
+            assertNull("Unverified fake word '$fake' should return null", verified(fake))
+        }
+    }
+
+    @Test
+    fun prefersFewestSuffixesAndNeverOverPeels() {
+        val res = verified("ياخشىنىڭ")
+        assertNotNull(res)
+        assertEquals("ياخشى", res!!.second)
+        assertEquals(2, res.first.parts.size)
+        assertEquals("ياخشى", res.first.parts[0].arabic)
+        assertEquals("نىڭ", res.first.parts[1].arabic)
+        assertEquals("case_gen", res.first.parts[1].tagId)
+    }
+
+    @Test
+    fun verifiedPositiveInflectionsResolveAccurately() {
+        val cases = listOf(
+            "ئاناسىرنىڭ" to "ئاناسىر",
+            "بىرى" to "بىر",
+            "پۇللارنىڭ" to "پۇل",
+            "تەركىبى" to "تەركىب",
+            "ئېقىشى" to "ئېقىش",
+            "نەرسىلەر" to "نەرسە",
+            "مەكتەپلىرىمىزدە" to "مەكتەپ",
+            "ئالمىلار" to "ئالما",
+            "بېرىمەن" to "بەرمەك",
+            "بېرىۋاتىمەن" to "بەرمەك",
+            "ئوقۇدۇم" to "ئوقۇماق",
+            "ماڭا" to "مەن",
+            "سۈيى" to "سۇ",
+            "سۈيۈم" to "سۇ",
+            "ئاغزى" to "ئاغىز",
+            "ئىلمى" to "ئىلىم",
+            "بەشى" to "بەش",
+            "ئارمىيەسى" to "ئارمىيە",
+        )
+        for ((surface, expectedLemma) in cases) {
+            val res = verified(surface)
+            assertNotNull("Expected '$surface' to resolve to '$expectedLemma'", res)
+            assertEquals("Wrong lemma for '$surface'", expectedLemma, res!!.second)
+        }
+    }
+
+    @Test
+    fun nominalParadigmHandlesHarmonyDativeRaisingAndPossHint() {
         val tagh = UyghurMorphology.generateParadigm("تاغ", "noun")!!
-        val taghDat = tagh.sections.first { it.titleKey == "cases" }.forms.first { it.labelKey == "dat" }
-        assertEquals("تاغقا", taghDat.arabic)
+        assertEquals("تاغقا", formAr(tagh, "dat"))
 
         val beg = UyghurMorphology.generateParadigm("بەگ", "noun")!!
-        val begDat = beg.sections.first { it.titleKey == "cases" }.forms.first { it.labelKey == "dat" }
-        assertEquals("بەگكە", begDat.arabic)
+        assertEquals("بەگكە", formAr(beg, "dat"))
 
         val alma = UyghurMorphology.generateParadigm("ئالما", "noun")!!
-        val almaPl = alma.sections.first { it.titleKey == "plural" }.forms.first { it.labelKey == "plural" }
-        assertEquals("ئالمىلار", almaPl.arabic)
+        assertEquals("ئالمىلار", formAr(alma, "plural"))
 
         val bala = UyghurMorphology.generateParadigm("بالا", "noun")!!
-        val balaPl = bala.sections.first { it.titleKey == "plural" }.forms.first { it.labelKey == "plural" }
-        assertEquals("بالىلار", balaPl.arabic)
+        assertEquals("بالىلار", formAr(bala, "plural"))
 
+        // Official imlalughet orthography for سۇ
         val su = UyghurMorphology.generateParadigm("سۇ", "noun")!!
         assertTrue(su.isIrregular)
-        val su3 = su.sections.first { it.titleKey == "possessive" }.forms.first { it.labelKey == "poss_3" }
-        assertEquals("سۈيى", su3.arabic)
+        assertEquals("سۈيۈم", formAr(su, "poss_1sg"))
+        assertEquals("سۈيۈڭ", formAr(su, "poss_2sg"))
+        assertEquals("سۈيى", formAr(su, "poss_3"))
+
+        // Official possHint-driven paradigms
+        val aghiz = UyghurMorphology.generateParadigm("ئاغىز", "noun", possHint = "ئاغزى")!!
+        assertTrue(aghiz.isIrregular)
+        assertEquals("ئاغزى", formAr(aghiz, "poss_3"))
+
+        val besh = UyghurMorphology.generateParadigm("بەش", "noun", possHint = "بەشى")!!
+        assertEquals("بەشى", formAr(besh, "poss_3"))
+
+        val armiye = UyghurMorphology.generateParadigm("ئارمىيە", "noun", possHint = "ئارمىيەسى")!!
+        assertEquals("ئارمىيەسى", formAr(armiye, "poss_3"))
 
         val bash = UyghurMorphology.generateParadigm("باش", "noun")!!
-        val bash3 = bash.sections.first { it.titleKey == "possessive" }.forms.first { it.labelKey == "poss_3" }
-        assertEquals("بېشى", bash3.arabic)
+        assertEquals("بېشى", formAr(bash, "poss_3"))
 
         val men = UyghurMorphology.generateParadigm("مەن", "pronoun")!!
         assertTrue(men.isIrregular)
-        val menDat = men.sections.first().forms.first { it.labelKey == "dat" }
-        assertEquals("ماڭا", menDat.arabic)
+        assertEquals("ماڭا", formAr(men, "dat"))
     }
 
     @Test

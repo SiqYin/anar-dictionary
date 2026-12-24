@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Translate
@@ -292,7 +292,7 @@ private fun AnarRootApp(
                         NavigationBarItem(
                             selected = currentTab == 0,
                             onClick = { currentTab = 0 },
-                            icon = { Icon(Icons.Outlined.MenuBook, contentDescription = null) },
+                            icon = { Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null) },
                             label = { Text(stringResource(R.string.nav_dictionary)) },
                         )
                         NavigationBarItem(
@@ -386,6 +386,12 @@ private fun AnarRootApp(
                                 },
                                 onBuildLiteralBreakdown = { phrase, isTrad ->
                                     app.dictionaryRepository.buildLiteralBreakdown(phrase, isTrad)
+                                },
+                                onAnalyzePhraseTokens = { phrase ->
+                                    app.dictionaryRepository.analyzePhraseTokens(phrase)
+                                },
+                                onGetLexiconPossHint = { ug ->
+                                    app.dictionaryRepository.getLexiconPossHint(ug)
                                 },
                                 onGetCachedAiExplanation = { id, tag ->
                                     app.dictionaryRepository.getCachedAiExplanation(id, tag)

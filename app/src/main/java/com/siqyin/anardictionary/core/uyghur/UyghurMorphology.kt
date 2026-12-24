@@ -6,6 +6,7 @@ data class MorphAnalysis(
     val stemLatin: String,
     val parts: List<MorphemePart>,
     val candidateLemmas: List<String>,
+    val requiredStemPos: Set<String> = setOf("noun", "pronoun"),
 )
 
 data class InflectionForm(
@@ -29,13 +30,20 @@ data class InflectionTable(
 )
 
 /**
- * Linguistically verified Uyghur agglutinative morphology analyzer and paradigm generator.
+ * Lexicon-verified, phonotactically-strict Uyghur agglutinative morphology analyzer
+ * and paradigm generator.
  *
- * - Supports suffix peeling (nominal case/possessive/plural + verbal person/tense/negation/participle)
- *   plus irregular pronoun & stem resolution so inflected queries hit their dictionary lemma.
- * - Generates verified declension/conjugation tables with exact vowel harmony, consonant voicing
- *   assimilation, polysyllabic final open-vowel raising (ا/ە -> ى), and explicit irregular overrides.
- * - Returns `null` for non-inflecting categories (particles, interjections, phrases, idioms, glosses).
+ * Key invariant (zero mechanical false positives):
+ *   - Every UI chip and dictionary lookup uses [analyzeVerified], which enforces:
+ *       Gate 1: Known base roots (`lexicon`) are NEVER sliced as inflected forms
+ *               (e.g. `بەش`, `باش`, `تاش`, `كۈمۈش`, `ياخشى`, `يېڭى`, `تەڭگە`, `بىلىم`).
+ *       Gate 1b: Official irregular / `imlalughet` variants resolve directly with exact splits
+ *                (e.g. `سۈيى` -> `سۇ`, `ئاغزى` -> `ئاغىز`, `ئىلمى` -> `ئىلىم`, `بىرى` -> `بىر`).
+ *       Gate 2: Candidate suffix peeling strictly validates vowel harmony, voicing assimilation,
+ *               uvular/velar dative alternation (`غ→قا`/`گ→كە`), vowel/consonant boundary,
+ *               and prefers fewest suffixes / longest stem first (e.g. `ياخشىنىڭ` -> `ياخشى` + `-نىڭ`).
+ *       Gate 3: A candidate analysis is ONLY accepted if its resolved lemma exists in `lexicon`
+ *               with a compatible POS (`noun`/`pronoun` for nominal parses; `verb` for verbal parses).
  */
 object UyghurMorphology {
 
@@ -104,65 +112,45 @@ object UyghurMorphology {
     private val PLURAL_SUFFIXES = listOf(
         SuffixRule("لار", MorphemeRole.PLURAL, "plural"),
         SuffixRule("لەر", MorphemeRole.PLURAL, "plural"),
+        SuffixRule("لىر", MorphemeRole.PLURAL, "plural"), // raised form before possessive
     )
 
-    private val VERB_PERSON_SUFFIXES = listOf(
+    private val PRES_PERSON_SUFFIXES = listOf(
         SuffixRule("مەن", MorphemeRole.PERSON, "pers_1sg"),
         SuffixRule("سەن", MorphemeRole.PERSON, "pers_2sg"),
         SuffixRule("مىز", MorphemeRole.PERSON, "pers_1pl"),
         SuffixRule("دۇ", MorphemeRole.PERSON, "pers_3"),
-        SuffixRule("ۇق", MorphemeRole.PERSON, "pers_1pl"),
-        SuffixRule("ۈك", MorphemeRole.PERSON, "pers_1pl"),
-        SuffixRule("ق", MorphemeRole.PERSON, "pers_1pl"),
-        SuffixRule("ك", MorphemeRole.PERSON, "pers_1pl"),
-        SuffixRule("م", MorphemeRole.PERSON, "pers_1sg"),
-        SuffixRule("ڭ", MorphemeRole.PERSON, "pers_2sg"),
+        SuffixRule("سىلەر", MorphemeRole.PERSON, "pers_2pl"),
+        SuffixRule("سىز", MorphemeRole.PERSON, "pers_2sg"),
     )
 
-    private val VERB_TENSE_SUFFIXES = listOf(
-        SuffixRule("ىۋاتى", MorphemeRole.TENSE, "tense_cont"),
-        SuffixRule("ۇۋاتى", MorphemeRole.TENSE, "tense_cont"),
-        SuffixRule("ۈۋاتى", MorphemeRole.TENSE, "tense_cont"),
-        SuffixRule("ۋاتى", MorphemeRole.TENSE, "tense_cont"),
-        SuffixRule("غان", MorphemeRole.PARTICIPLE, "part_past"),
-        SuffixRule("گەن", MorphemeRole.PARTICIPLE, "part_past"),
-        SuffixRule("قان", MorphemeRole.PARTICIPLE, "part_past"),
-        SuffixRule("كەن", MorphemeRole.PARTICIPLE, "part_past"),
-        SuffixRule("دى", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("تى", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("دۇ", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("دۈ", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("تۇ", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("تۈ", MorphemeRole.TENSE, "tense_past"),
-        SuffixRule("ىش", MorphemeRole.DERIVATIONAL, "verbal_noun"),
-        SuffixRule("ۇش", MorphemeRole.DERIVATIONAL, "verbal_noun"),
-        SuffixRule("ۈش", MorphemeRole.DERIVATIONAL, "verbal_noun"),
-        SuffixRule("ش", MorphemeRole.DERIVATIONAL, "verbal_noun"),
-        SuffixRule("ى", MorphemeRole.TENSE, "tense_pres"),
-        SuffixRule("ا", MorphemeRole.TENSE, "tense_pres"),
-        SuffixRule("ە", MorphemeRole.TENSE, "tense_pres"),
-        SuffixRule("ي", MorphemeRole.TENSE, "tense_pres"),
-    )
+    private val CONT_MARKERS = listOf("ىۋاتى", "ۇۋاتى", "ۈۋاتى", "ۋاتى")
+    private val PRES_MARKERS = listOf("ى", "ا", "ە", "ي")
+    private val PAST_MARKERS = listOf("دى", "تى", "دۇ", "دۈ", "تۇ", "تۈ")
+    private val PART_MARKERS = listOf("غان", "گەن", "قان", "كەن")
 
-    // Irregular surface word -> exact lemma & parts
+    // Verified irregular surface words -> exact lemma & morpheme split
     private val IRREGULAR_LOOKUP: Map<String, MorphAnalysis> = mapOf(
-        "مېنىڭ" to ir("مېنىڭ", "مېن", "نىڭ", MorphemeRole.CASE, "case_gen", "مەن"),
-        "ماڭا" to ir("ماڭا", "م", "اڭا", MorphemeRole.CASE, "case_dat", "مەن"),
-        "مېنى" to ir("مېنى", "مېن", "ى", MorphemeRole.CASE, "case_acc", "مەن"),
-        "سېنىڭ" to ir("سېنىڭ", "سېن", "نىڭ", MorphemeRole.CASE, "case_gen", "سەن"),
-        "ساڭا" to ir("ساڭا", "س", "اڭا", MorphemeRole.CASE, "case_dat", "سەن"),
-        "سېنى" to ir("سېنى", "سېن", "ى", MorphemeRole.CASE, "case_acc", "سەن"),
-        "ئۇنىڭ" to ir("ئۇنىڭ", "ئۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "ئۇ"),
-        "ئۇنىڭغا" to ir("ئۇنىڭغا", "ئۇ", "نىڭغا", MorphemeRole.CASE, "case_dat", "ئۇ"),
-        "ئۇنى" to ir("ئۇنى", "ئۇ", "نى", MorphemeRole.CASE, "case_acc", "ئۇ"),
-        "بۇنىڭ" to ir("بۇنىڭ", "بۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "بۇ"),
-        "بۇنىڭغا" to ir("بۇنىڭغا", "بۇ", "نىڭغا", MorphemeRole.CASE, "case_dat", "بۇ"),
-        "بۇنى" to ir("بۇنى", "بۇ", "نى", MorphemeRole.CASE, "case_acc", "بۇ"),
-        "شۇنىڭ" to ir("شۇنىڭ", "شۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "شۇ"),
-        "شۇنى" to ir("شۇنى", "شۇ", "نى", MorphemeRole.CASE, "case_acc", "شۇ"),
+        "مېنىڭ" to ir("مېنىڭ", "مېن", "نىڭ", MorphemeRole.CASE, "case_gen", "مەن", setOf("pronoun")),
+        "ماڭا" to ir("ماڭا", "م", "اڭا", MorphemeRole.CASE, "case_dat", "مەن", setOf("pronoun")),
+        "مېنى" to ir("مېنى", "مېن", "ى", MorphemeRole.CASE, "case_acc", "مەن", setOf("pronoun")),
+        "سېنىڭ" to ir("سېنىڭ", "سېن", "نىڭ", MorphemeRole.CASE, "case_gen", "سەن", setOf("pronoun")),
+        "ساڭا" to ir("ساڭا", "س", "اڭا", MorphemeRole.CASE, "case_dat", "سەن", setOf("pronoun")),
+        "سېنى" to ir("سېنى", "سېن", "ى", MorphemeRole.CASE, "case_acc", "سەن", setOf("pronoun")),
+        "ئۇنىڭ" to ir("ئۇنىڭ", "ئۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "ئۇ", setOf("pronoun")),
+        "ئۇنىڭغا" to ir("ئۇنىڭغا", "ئۇ", "نىڭغا", MorphemeRole.CASE, "case_dat", "ئۇ", setOf("pronoun")),
+        "ئۇنى" to ir("ئۇنى", "ئۇ", "نى", MorphemeRole.CASE, "case_acc", "ئۇ", setOf("pronoun")),
+        "بۇنىڭ" to ir("بۇنىڭ", "بۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "بۇ", setOf("pronoun")),
+        "بۇنىڭغا" to ir("بۇنىڭغا", "بۇ", "نىڭغا", MorphemeRole.CASE, "case_dat", "بۇ", setOf("pronoun")),
+        "بۇنى" to ir("بۇنى", "بۇ", "نى", MorphemeRole.CASE, "case_acc", "بۇ", setOf("pronoun")),
+        "شۇنىڭ" to ir("شۇنىڭ", "شۇ", "نىڭ", MorphemeRole.CASE, "case_gen", "شۇ", setOf("pronoun")),
+        "شۇنى" to ir("شۇنى", "شۇ", "نى", MorphemeRole.CASE, "case_acc", "شۇ", setOf("pronoun")),
         "سۈيى" to ir("سۈيى", "سۈي", "ى", MorphemeRole.POSSESSIVE, "poss_3", "سۇ"),
+        "سۈيۈم" to ir("سۈيۈم", "سۈي", "ۈم", MorphemeRole.POSSESSIVE, "poss_1sg", "سۇ"),
+        "سۈيۈڭ" to ir("سۈيۈڭ", "سۈي", "ۈڭ", MorphemeRole.POSSESSIVE, "poss_2sg", "سۇ"),
         "سۇيۇم" to ir("سۇيۇم", "سۇ", "يۇم", MorphemeRole.POSSESSIVE, "poss_1sg", "سۇ"),
         "سۇيۇڭ" to ir("سۇيۇڭ", "سۇ", "يۇڭ", MorphemeRole.POSSESSIVE, "poss_2sg", "سۇ"),
+        "بىرى" to ir("بىرى", "بىر", "ى", MorphemeRole.POSSESSIVE, "poss_3", "بىر"),
         "بېشى" to ir("بېشى", "بېش", "ى", MorphemeRole.POSSESSIVE, "poss_3", "باش"),
         "ئېتى" to ir("ئېتى", "ئېت", "ى", MorphemeRole.POSSESSIVE, "poss_3", "ئات"),
         "تېشى" to ir("تېشى", "تېش", "ى", MorphemeRole.POSSESSIVE, "poss_3", "تاش"),
@@ -172,27 +160,27 @@ object UyghurMorphology {
         "بېرىمەن" to MorphAnalysis(
             "بېرىمەن", "بېر", "bér",
             listOf(mp("بېر", MorphemeRole.STEM, "stem"), mp("ى", MorphemeRole.TENSE, "tense_pres"), mp("مەن", MorphemeRole.PERSON, "pers_1sg")),
-            listOf("بەرمەك"),
+            listOf("بەرمەك"), setOf("verb"),
         ),
         "كېلىمەن" to MorphAnalysis(
             "كېلىمەن", "كېل", "kél",
             listOf(mp("كېل", MorphemeRole.STEM, "stem"), mp("ى", MorphemeRole.TENSE, "tense_pres"), mp("مەن", MorphemeRole.PERSON, "pers_1sg")),
-            listOf("كەلمەك"),
+            listOf("كەلمەك"), setOf("verb"),
         ),
         "كېتىمەن" to MorphAnalysis(
             "كېتىمەن", "كېت", "két",
             listOf(mp("كېت", MorphemeRole.STEM, "stem"), mp("ى", MorphemeRole.TENSE, "tense_pres"), mp("مەن", MorphemeRole.PERSON, "pers_1sg")),
-            listOf("كەتمەك"),
+            listOf("كەتمەك"), setOf("verb"),
         ),
         "دەيمەن" to MorphAnalysis(
             "دەيمەن", "دە", "de",
             listOf(mp("دە", MorphemeRole.STEM, "stem"), mp("ي", MorphemeRole.TENSE, "tense_pres"), mp("مەن", MorphemeRole.PERSON, "pers_1sg")),
-            listOf("دېمەك"),
+            listOf("دېمەك"), setOf("verb"),
         ),
         "يەيمەن" to MorphAnalysis(
             "يەيمەن", "يە", "ye",
             listOf(mp("يە", MorphemeRole.STEM, "stem"), mp("ي", MorphemeRole.TENSE, "tense_pres"), mp("مەن", MorphemeRole.PERSON, "pers_1sg")),
-            listOf("يېمەك"),
+            listOf("يېمەك"), setOf("verb"),
         ),
     )
 
@@ -209,12 +197,14 @@ object UyghurMorphology {
         role: MorphemeRole,
         tagId: String,
         lemma: String,
+        reqPos: Set<String> = setOf("noun", "pronoun"),
     ) = MorphAnalysis(
         original = orig,
         stemArabic = stem,
         stemLatin = UyghurScriptConverter.arabicToLatin(stem),
         parts = listOf(mp(stem, MorphemeRole.STEM, "stem"), mp(sfx, role, tagId)),
         candidateLemmas = listOf(lemma),
+        requiredStemPos = reqPos,
     )
 
     private fun cleanToken(raw: String): String {
@@ -229,8 +219,70 @@ object UyghurMorphology {
     }
 
     /**
-     * Analyzes a single Uyghur token (Arabic or ULY) into stem + grammatical suffixes,
-     * returning candidate base lemmas for dictionary lookup.
+     * 3-Gate Lexicon-Verified Morphological Analysis.
+     *
+     * Returns `(analysis, resolvedLemma)` ONLY when the word is NOT itself a known base root
+     * AND either matches an official irregular/variant form OR yields a phonotactically valid
+     * suffix chain whose resolved lemma exists in the lexicon with a compatible POS.
+     * Returns `null` rather than guessing!
+     */
+    fun analyzeVerified(
+        rawWord: String,
+        isKnownRoot: (String) -> Boolean,
+        lookupLexiconPos: (String) -> String?,
+        lookupVariant: (String) -> Pair<String, String>?, // surface -> (lemma, tagId)
+    ): Pair<MorphAnalysis, String>? {
+        val word = cleanToken(rawWord)
+        if (word.length < 2 || word.contains(' ')) return null
+
+        // Gate 1: Explicit irregular forms that collide with homographs (e.g. `بىرى` = one-of/poss3 of `بىر`)
+        val irr = IRREGULAR_LOOKUP[word]
+        if (irr != null) {
+            return irr to irr.candidateLemmas.first()
+        }
+
+        // Gate 1b: Official imlalughet possessive/syncopated variant (e.g. `ئاغزى` -> `ئاغىز`, `ئىلمى` -> `ئىلىم`)
+        val variant = lookupVariant(word)
+        if (variant != null) {
+            val (lemma, tagId) = variant
+            val sfx = POSS_SUFFIXES.firstOrNull { it.tagId == tagId && word.endsWith(it.arabic) && word.length - it.arabic.length >= 2 }
+                ?: POSS_SUFFIXES.firstOrNull { word.endsWith(it.arabic) && word.length - it.arabic.length >= 2 }
+            if (sfx != null) {
+                val stem = word.removeSuffix(sfx.arabic)
+                val analysis = MorphAnalysis(
+                    original = word,
+                    stemArabic = stem,
+                    stemLatin = UyghurScriptConverter.arabicToLatin(stem),
+                    parts = listOf(mp(stem, MorphemeRole.STEM, "stem"), mp(sfx.arabic, MorphemeRole.POSSESSIVE, tagId)),
+                    candidateLemmas = listOf(lemma),
+                    requiredStemPos = setOf("noun", "pronoun"),
+                )
+                return analysis to lemma
+            }
+        }
+
+        // Gate 1 (Root Shield): NEVER slice a verified base root word!
+        if (isKnownRoot(word)) return null
+
+        // Gate 2 + Gate 3: Phonotactically valid candidates (fewest suffixes first) verified against lexicon POS
+        val candidates = analyze(word)
+        for (cand in candidates) {
+            for (lemma in cand.candidateLemmas) {
+                val pos = lookupLexiconPos(lemma)
+                if (pos != null && pos in cand.requiredStemPos) {
+                    return cand to lemma
+                }
+            }
+        }
+        return null
+    }
+
+    /**
+     * Generates phonotactically validated candidate parses (nominal ordered fewest-suffixes-first,
+     * followed by morphosyntactically strict verbal parses).
+     *
+     * Always prefer [analyzeVerified] for UI display or automatic lemma resolution so unverified
+     * candidates never surface as false positives.
      */
     fun analyze(rawWord: String): List<MorphAnalysis> {
         val word = cleanToken(rawWord)
@@ -239,98 +291,282 @@ object UyghurMorphology {
         val results = mutableListOf<MorphAnalysis>()
         IRREGULAR_LOOKUP[word]?.let { results.add(it) }
 
-        // 1. Nominal chain peel: [Case] <- [Possessive] <- [Plural]
-        tryPeelNominal(word)?.let { results.add(it) }
+        val nominal = tryPeelNominalCandidates(word)
+        val verbal = tryPeelVerbalCandidates(word)
 
-        // 2. Verbal chain peel: [Person] <- [Tense/Participle/VerbalNoun] <- [Negation]
-        tryPeelVerbal(word)?.let { results.add(it) }
-
+        val seenParts = HashSet<List<MorphemePart>>()
+        for (a in results + nominal + verbal) {
+            if (seenParts.add(a.parts)) {
+                if (a !in results) results.add(a)
+            }
+        }
         return results
     }
 
-    private fun tryPeelNominal(word: String): MorphAnalysis? {
-        var cur = word
-        val suffixes = mutableListOf<MorphemePart>()
+    // ==================== PHONOTACTIC VALIDATORS ====================
 
-        // Layer 3: Case
-        val caseHit = CASE_SUFFIXES.firstOrNull { cur.endsWith(it.arabic) && cur.length - it.arabic.length >= 2 }
-        if (caseHit != null) {
-            suffixes.add(0, mp(caseHit.arabic, caseHit.role, caseHit.tagId))
-            cur = cur.removeSuffix(caseHit.arabic)
+    private fun validCaseOn(stem: String, caseSfx: String): Boolean {
+        if (stem.length < 2) return false
+        if (caseSfx == "نىڭ" || caseSfx == "نى") return true
+        val back = isBackHarmony(stem)
+        val vl = endsWithVoiceless(stem)
+        val hardVelar = vl || stem.endsWith('\u063A') || stem.endsWith('\u06AF') // غ or گ
+        return when (caseSfx) {
+            "غا" -> back && !hardVelar
+            "گە" -> !back && !hardVelar
+            "قا" -> back && hardVelar
+            "كە" -> !back && hardVelar
+            "غىچە" -> back && !hardVelar
+            "گىچە" -> !back && !hardVelar
+            "قىچە" -> back && hardVelar
+            "كىچە" -> !back && hardVelar
+            "دا" -> back && !vl
+            "دە" -> !back && !vl
+            "تا" -> back && vl
+            "تە" -> !back && vl
+            "دىن", "دىكى", "دەك" -> !vl
+            "تىن", "تىكى", "تەك" -> vl
+            else -> false
         }
+    }
 
-        // Layer 2: Possessive
-        val possHit = POSS_SUFFIXES.firstOrNull { cur.endsWith(it.arabic) && cur.length - it.arabic.length >= 2 }
-        if (possHit != null) {
-            suffixes.add(0, mp(possHit.arabic, possHit.role, possHit.tagId))
-            cur = cur.removeSuffix(possHit.arabic)
+    private fun validPossOn(stem: String, possSfx: String): Boolean {
+        if (stem.length < 2) return false
+        val endsV = endsWithVowel(stem)
+        val lv = lastVowel(stem)
+        return when (possSfx) {
+            "م", "ڭ", "سى", "مىز", "ڭلار" -> endsV
+            "ىم", "ىڭ", "ى", "ىمىز", "ىڭلار" -> !endsV
+            "ۇم", "ۇڭ", "ۇمىز" -> !endsV && lv in ROUNDED_BACK
+            "ۈم", "ۈڭ", "ۈمىز" -> !endsV && lv in ROUNDED_FRONT
+            else -> false
         }
+    }
 
-        // Layer 1: Plural (note: handle raised لىر before possessive, e.g. مەكتەپلىرىمىز)
-        val plHit = PLURAL_SUFFIXES.firstOrNull { cur.endsWith(it.arabic) && cur.length - it.arabic.length >= 2 }
-        if (plHit != null) {
-            suffixes.add(0, mp(plHit.arabic, plHit.role, plHit.tagId))
-            cur = cur.removeSuffix(plHit.arabic)
-        } else if (possHit != null && cur.endsWith("لىر") && cur.length - 3 >= 2) {
-            suffixes.add(0, mp("لىر", MorphemeRole.PLURAL, "plural"))
-            cur = cur.removeSuffix("لىر")
-        } else if (possHit != null && cur.endsWith("لار") && cur.length - 3 >= 2) {
-            suffixes.add(0, mp("لار", MorphemeRole.PLURAL, "plural"))
-            cur = cur.removeSuffix("لار")
+    private fun validPluralOn(stem: String, plSfx: String, hasFollowingPoss: Boolean): Boolean {
+        if (stem.length < 2) return false
+        val back = isBackHarmony(stem)
+        return when (plSfx) {
+            "لار" -> back
+            "لەر" -> !back
+            "لىر" -> hasFollowingPoss
+            else -> false
         }
+    }
 
-        if (suffixes.isEmpty() || cur.length < 2) return null
-
-        val lemmas = buildStemCandidates(cur, isVerb = false)
-        val parts = listOf(mp(cur, MorphemeRole.STEM, "stem")) + suffixes
-        return MorphAnalysis(
-            original = word,
-            stemArabic = cur,
-            stemLatin = UyghurScriptConverter.arabicToLatin(cur),
-            parts = parts,
-            candidateLemmas = lemmas,
+    private fun emitNominal(
+        original: String,
+        stem: String,
+        suffixes: List<MorphemePart>,
+        out: MutableList<MorphAnalysis>,
+    ) {
+        if (stem.length < 2 || suffixes.isEmpty()) return
+        val lemmas = buildStemCandidates(stem, isVerb = false)
+        val parts = listOf(mp(stem, MorphemeRole.STEM, "stem")) + suffixes
+        out.add(
+            MorphAnalysis(
+                original = original,
+                stemArabic = stem,
+                stemLatin = UyghurScriptConverter.arabicToLatin(stem),
+                parts = parts,
+                candidateLemmas = lemmas,
+                requiredStemPos = setOf("noun", "pronoun"),
+            )
         )
     }
 
-    private fun tryPeelVerbal(word: String): MorphAnalysis? {
-        var cur = word
-        val suffixes = mutableListOf<MorphemePart>()
+    private fun tryPeelNominalCandidates(word: String): List<MorphAnalysis> {
+        val out = mutableListOf<MorphAnalysis>()
 
-        // Layer 3: Person ending
-        val persHit = VERB_PERSON_SUFFIXES.firstOrNull { cur.endsWith(it.arabic) && cur.length - it.arabic.length >= 2 }
-        if (persHit != null) {
-            suffixes.add(0, mp(persHit.arabic, persHit.role, persHit.tagId))
-            cur = cur.removeSuffix(persHit.arabic)
-        }
+        // Path 1: Starts with a Case suffix
+        for (c in CASE_SUFFIXES) {
+            if (!word.endsWith(c.arabic)) continue
+            val afterCase = word.removeSuffix(c.arabic)
+            if (!validCaseOn(afterCase, c.arabic)) continue
+            val cPart = mp(c.arabic, c.role, c.tagId)
 
-        // Layer 2: Tense / Participle / Verbal noun
-        val tenseHit = VERB_TENSE_SUFFIXES.firstOrNull { cur.endsWith(it.arabic) && cur.length - it.arabic.length >= 2 }
-        if (tenseHit != null) {
-            suffixes.add(0, mp(tenseHit.arabic, tenseHit.role, tenseHit.tagId))
-            cur = cur.removeSuffix(tenseHit.arabic)
-        } else {
-            return null // Without a verbal tense/participle marker, avoid noisy nominal->verb guesses
-        }
+            // [Case]
+            emitNominal(word, afterCase, listOf(cPart), out)
 
-        // Layer 1: Negation (-ما/-مە/-مى)
-        for (neg in listOf("ما", "مە", "مى")) {
-            if (cur.endsWith(neg) && cur.length - neg.length >= 2) {
-                suffixes.add(0, mp(neg, MorphemeRole.NEGATION, "neg"))
-                cur = cur.removeSuffix(neg)
-                break
+            // [Poss, Case] and [Pl, Poss, Case]
+            for (p in POSS_SUFFIXES) {
+                if (!afterCase.endsWith(p.arabic)) continue
+                val afterPoss = afterCase.removeSuffix(p.arabic)
+                if (!validPossOn(afterPoss, p.arabic)) continue
+                val pPart = mp(p.arabic, p.role, p.tagId)
+                emitNominal(word, afterPoss, listOf(pPart, cPart), out)
+
+                for (pl in PLURAL_SUFFIXES) {
+                    if (!afterPoss.endsWith(pl.arabic)) continue
+                    val afterPl = afterPoss.removeSuffix(pl.arabic)
+                    if (!validPluralOn(afterPl, pl.arabic, hasFollowingPoss = true)) continue
+                    val plPart = mp(pl.arabic, pl.role, pl.tagId)
+                    emitNominal(word, afterPl, listOf(plPart, pPart, cPart), out)
+                }
+            }
+
+            // [Pl, Case] (e.g. `پۇللارنىڭ` = `پۇل + -لار + -نىڭ`)
+            for (pl in PLURAL_SUFFIXES) {
+                if (!afterCase.endsWith(pl.arabic)) continue
+                val afterPl = afterCase.removeSuffix(pl.arabic)
+                if (!validPluralOn(afterPl, pl.arabic, hasFollowingPoss = false)) continue
+                val plPart = mp(pl.arabic, pl.role, pl.tagId)
+                emitNominal(word, afterPl, listOf(plPart, cPart), out)
             }
         }
 
-        if (cur.length < 2) return null
-        val lemmas = buildStemCandidates(cur, isVerb = true)
-        val parts = listOf(mp(cur, MorphemeRole.STEM, "stem")) + suffixes
-        return MorphAnalysis(
-            original = word,
-            stemArabic = cur,
-            stemLatin = UyghurScriptConverter.arabicToLatin(cur),
-            parts = parts,
-            candidateLemmas = lemmas,
+        // Path 2: No Case suffix — [Poss] and [Pl, Poss]
+        for (p in POSS_SUFFIXES) {
+            if (!word.endsWith(p.arabic)) continue
+            val afterPoss = word.removeSuffix(p.arabic)
+            if (!validPossOn(afterPoss, p.arabic)) continue
+            val pPart = mp(p.arabic, p.role, p.tagId)
+            emitNominal(word, afterPoss, listOf(pPart), out)
+
+            for (pl in PLURAL_SUFFIXES) {
+                if (!afterPoss.endsWith(pl.arabic)) continue
+                val afterPl = afterPoss.removeSuffix(pl.arabic)
+                if (!validPluralOn(afterPl, pl.arabic, hasFollowingPoss = true)) continue
+                val plPart = mp(pl.arabic, pl.role, pl.tagId)
+                emitNominal(word, afterPl, listOf(plPart, pPart), out)
+            }
+        }
+
+        // Path 3: [Pl] only
+        for (pl in PLURAL_SUFFIXES) {
+            if (!word.endsWith(pl.arabic)) continue
+            val afterPl = word.removeSuffix(pl.arabic)
+            if (!validPluralOn(afterPl, pl.arabic, hasFollowingPoss = false)) continue
+            val plPart = mp(pl.arabic, pl.role, pl.tagId)
+            emitNominal(word, afterPl, listOf(plPart), out)
+        }
+
+        // Crucial: order fewest suffixes (longest stem) FIRST so `ياخشىنىڭ` prefers `ياخشى + -نىڭ`!
+        return out.sortedWith(compareBy({ it.parts.size }, { -it.stemArabic.length }))
+    }
+
+    private fun tryPeelVerbalCandidates(word: String): List<MorphAnalysis> {
+        val out = mutableListOf<MorphAnalysis>()
+
+        fun emitVerb(stem: String, suffixes: List<MorphemePart>) {
+            if (stem.length < 2) return
+            out.add(
+                MorphAnalysis(
+                    original = word,
+                    stemArabic = stem,
+                    stemLatin = UyghurScriptConverter.arabicToLatin(stem),
+                    parts = listOf(mp(stem, MorphemeRole.STEM, "stem")) + suffixes,
+                    candidateLemmas = buildStemCandidates(stem, isVerb = true),
+                    requiredStemPos = setOf("verb"),
+                )
+            )
+        }
+
+        fun tryWithOptionalNeg(stemAfterTense: String, tenseAndAfter: List<MorphemePart>) {
+            emitVerb(stemAfterTense, tenseAndAfter)
+            for (neg in listOf("ما", "مە", "مى")) {
+                if (stemAfterTense.endsWith(neg) && stemAfterTense.length - neg.length >= 2) {
+                    val base = stemAfterTense.removeSuffix(neg)
+                    emitVerb(base, listOf(mp(neg, MorphemeRole.NEGATION, "neg")) + tenseAndAfter)
+                }
+            }
+        }
+
+        // Template A: Present / Present Continuous (REQUIRES an explicit present person ending!)
+        for (pers in PRES_PERSON_SUFFIXES) {
+            if (!word.endsWith(pers.arabic)) continue
+            val beforePers = word.removeSuffix(pers.arabic)
+            val persPart = mp(pers.arabic, pers.role, pers.tagId)
+
+            var matchedCont = false
+            for (cm in CONT_MARKERS) {
+                if (beforePers.endsWith(cm) && beforePers.length - cm.length >= 2) {
+                    val stem = beforePers.removeSuffix(cm)
+                    emitVerb(stem, listOf(mp(cm, MorphemeRole.TENSE, "tense_cont"), persPart))
+                    matchedCont = true
+                    break
+                }
+            }
+            if (!matchedCont) {
+                for (pm in PRES_MARKERS) {
+                    if (beforePers.endsWith(pm) && beforePers.length - pm.length >= 2) {
+                        val stem = beforePers.removeSuffix(pm)
+                        val validLink = when (pm) {
+                            "ي" -> endsWithVowel(stem)
+                            else -> !endsWithVowel(stem)
+                        }
+                        if (validLink) {
+                            tryWithOptionalNeg(stem, listOf(mp(pm, MorphemeRole.TENSE, "tense_pres"), persPart))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Template B: Definite Past (`دى/تى/دۇ/دۈ/تۇ/تۈ` + optional `م/ڭ/ق/ك`)
+        val pastEndings: List<Pair<String, MorphemePart?>> = listOf(
+            "م" to mp("م", MorphemeRole.PERSON, "pers_1sg"),
+            "ڭ" to mp("ڭ", MorphemeRole.PERSON, "pers_2sg"),
+            "ق" to mp("ق", MorphemeRole.PERSON, "pers_1pl"),
+            "ك" to mp("ك", MorphemeRole.PERSON, "pers_1pl"),
+            "" to null,
         )
+        for ((pEnd, pPart) in pastEndings) {
+            if (pEnd.isNotEmpty() && !word.endsWith(pEnd)) continue
+            val beforeP = word.removeSuffix(pEnd)
+            for (tm in PAST_MARKERS) {
+                if (!beforeP.endsWith(tm)) continue
+                val stem = beforeP.removeSuffix(tm)
+                if (stem.length < 2) continue
+                // Person-tense compatibility
+                if (pEnd == "ق" && tm !in setOf("دۇ", "تۇ")) continue
+                if (pEnd == "ك" && tm !in setOf("دۈ", "تۈ")) continue
+                if (pEnd.isEmpty() && tm !in setOf("دى", "تى")) continue
+                // Voicing assimilation
+                val tmVl = tm.startsWith('ت')
+                if (tmVl != endsWithVoiceless(stem)) continue
+                val sfxList = listOfNotNull(mp(tm, MorphemeRole.TENSE, "tense_past"), pPart)
+                tryWithOptionalNeg(stem, sfxList)
+            }
+        }
+
+        // Template C: Past Participle (`غان/گەن/قان/كەن`)
+        for (pm in PART_MARKERS) {
+            if (!word.endsWith(pm)) continue
+            val stem = word.removeSuffix(pm)
+            if (stem.length < 2) continue
+            val back = isBackHarmony(stem)
+            val hard = endsWithVoiceless(stem) || stem.endsWith('\u063A') || stem.endsWith('\u06AF')
+            val ok = when (pm) {
+                "قان" -> back && hard
+                "غان" -> back && !hard
+                "كەن" -> !back && hard
+                "گەن" -> !back && !hard
+                else -> false
+            }
+            if (ok) {
+                tryWithOptionalNeg(stem, listOf(mp(pm, MorphemeRole.PARTICIPLE, "part_past")))
+            }
+        }
+
+        // Template D: Verbal Noun (`ىش/ۇش/ۈش` after consonant, `ش` ONLY after vowel!)
+        for (vn in listOf("ىش", "ۇش", "ۈش", "ش")) {
+            if (!word.endsWith(vn)) continue
+            val stem = word.removeSuffix(vn)
+            if (stem.length < 2) continue
+            val ok = when (vn) {
+                "ش" -> endsWithVowel(stem)
+                "ۇش" -> !endsWithVowel(stem) && lastVowel(stem) in ROUNDED_BACK
+                "ۈش" -> !endsWithVowel(stem) && lastVowel(stem) in ROUNDED_FRONT
+                "ىش" -> !endsWithVowel(stem)
+                else -> false
+            }
+            if (ok) {
+                emitVerb(stem, listOf(mp(vn, MorphemeRole.DERIVATIONAL, "verbal_noun")))
+            }
+        }
+
+        return out
     }
 
     private fun buildStemCandidates(stem: String, isVerb: Boolean): List<String> {
@@ -338,7 +574,6 @@ object UyghurMorphology {
         if (isVerb) {
             cands.add(stem + "ماق")
             cands.add(stem + "مەك")
-            // Reverse monosyllabic umlaut: بېر -> بەر, كېل -> كەل, كېت -> كەت
             if (stem.contains('ې')) {
                 val loweredA = stem.replaceFirst('ې', 'ا')
                 val loweredE = stem.replaceFirst('ې', 'ە')
@@ -347,7 +582,7 @@ object UyghurMorphology {
             }
         } else {
             cands.add(stem)
-            // Reverse polysyllabic vowel raising: ئالمى -> ئالما, ئائىلى -> ئائىلە
+            // Reverse polysyllabic vowel raising: ئالمى -> ئالما, ئائىلى -> ئائىلە, نەرسى -> نەرسە
             if (stem.endsWith('ى') && stem.length >= 3) {
                 val base = stem.dropLast(1)
                 cands.add(base + "ا")
@@ -379,13 +614,8 @@ object UyghurMorphology {
     private fun lastVowel(word: String): Char? = word.reversed().firstOrNull { it in ALL_VOWELS }
     private fun endsWithVowel(word: String): Boolean = word.isNotEmpty() && word.last() in ALL_VOWELS
     private fun endsWithVoiceless(word: String): Boolean = word.isNotEmpty() && word.last() in VOICELESS
-
     private fun vowelCount(word: String): Int = word.count { it in ALL_VOWELS }
 
-    /**
-     * Raises final open vowel (ا/ە -> ى) on polysyllabic stems when a suffix is attached,
-     * e.g., بالا -> بالى + لار = بالىلار, ئالما -> ئالمى + لار = ئالمىلار, ئائىلە -> ئائىلى + لەر = ئائىلىلەر.
-     */
     private fun raiseFinalOpenVowel(stem: String): String {
         if (vowelCount(stem) >= 2 && (stem.endsWith('\u0627') || stem.endsWith('\u06D5'))) {
             return stem.dropLast(1) + '\u0649'
@@ -393,7 +623,7 @@ object UyghurMorphology {
         return stem
     }
 
-    private fun possessiveVowel(stem: String, back: Boolean): String {
+    private fun possessiveVowel(stem: String): String {
         val lv = lastVowel(stem)
         return when {
             lv in ROUNDED_BACK -> "ۇ"
@@ -420,7 +650,6 @@ object UyghurMorphology {
         )
     }
 
-    // Verified irregular pronoun declensions
     private fun pronounTable(ug: String): InflectionTable? {
         val forms: List<InflectionForm> = when (ug) {
             "مەن" -> listOf(
@@ -498,10 +727,9 @@ object UyghurMorphology {
         )
     }
 
-    // Verified irregular nouns (stem alternations in possessive)
+    // Verified irregular nouns (stem alternations in possessive, matching official imlalughet!)
     private val IRREGULAR_POSS_STEMS: Map<String, Triple<String, String, String>> = mapOf(
-        // lemma -> (1sg, 2sg, 3sg)
-        "سۇ" to Triple("سۇيۇم", "سۇيۇڭ", "سۈيى"),
+        "سۇ" to Triple("سۈيۈم", "سۈيۈڭ", "سۈيى"),
         "باش" to Triple("بېشىم", "بېشىڭ", "بېشى"),
         "ئات" to Triple("ئېتىم", "ئېتىڭ", "ئېتى"),
         "تاش" to Triple("تېشىم", "تېشىڭ", "تېشى"),
@@ -510,7 +738,6 @@ object UyghurMorphology {
         "ۋاقىت" to Triple("ۋاقتىم", "ۋاقتىڭ", "ۋاقتى"),
     )
 
-    // Verified irregular verbs: lemma -> (presStem, pastStem, negStem, isBack, contBase)
     private data class VerbStems(
         val pres: String,
         val past: String,
@@ -518,6 +745,7 @@ object UyghurMorphology {
         val back: Boolean,
         val contBase: String? = null,
     )
+
     private val IRREGULAR_VERBS: Map<String, VerbStems> = mapOf(
         "دېمەك" to VerbStems("دەي", "دې", "دېمەي", false, contBase = "دە"),
         "يېمەك" to VerbStems("يەي", "يې", "يېمەي", false, contBase = "يە"),
@@ -533,9 +761,10 @@ object UyghurMorphology {
 
     /**
      * Generates a linguistically verified inflection paradigm for a single Uyghur lemma,
-     * or returns `null` for non-inflecting categories (phrases, idioms, particles, etc.).
+     * optionally guided by official `imlalughet` possessive hints (e.g. `ئاغزى`, `ئارمىيەسى`,
+     * `پولۇيۇم، پولۇيۇڭ، پولۇسى`).
      */
-    fun generateParadigm(rawUg: String, pos: String): InflectionTable? {
+    fun generateParadigm(rawUg: String, pos: String, possHint: String = ""): InflectionTable? {
         val ug = UyghurScriptConverter.normalizeArabic(rawUg).trim()
         if (ug.isEmpty() || ug.contains(' ') || ug.contains('،') || ug.contains('(')) return null
         if (pos in setOf("particle", "interjection", "onomatopoeia", "phrase", "idiom", "proverb", "gloss")) {
@@ -545,20 +774,31 @@ object UyghurMorphology {
         if (pos == "pronoun") {
             return pronounTable(ug)
         }
-
-        // Verbs
         if (pos == "verb" || ((ug.endsWith("ماق") || ug.endsWith("مەك")) && ug.length >= 4)) {
             return buildVerbTable(ug)
         }
-
-        // Nominals (nouns / adjectives)
         if (pos == "noun" || pos == "adj" || pos.isEmpty()) {
-            return buildNominalTable(ug)
+            return buildNominalTable(ug, possHint)
         }
         return null
     }
 
-    private fun buildNominalTable(ug: String): InflectionTable {
+    private fun splitPossForm(labelKey: String, full: String, suffixes: List<String>, tagId: String): InflectionForm {
+        val sfx = suffixes.firstOrNull { full.endsWith(it) && full.length > it.length } ?: ""
+        val stem = if (sfx.isNotEmpty()) full.removeSuffix(sfx) else full
+        return InflectionForm(
+            labelKey = labelKey,
+            arabic = full,
+            latin = UyghurScriptConverter.arabicToLatin(full),
+            parts = if (sfx.isNotEmpty()) {
+                listOf(mp(stem, MorphemeRole.STEM, "stem"), mp(sfx, MorphemeRole.POSSESSIVE, tagId))
+            } else {
+                listOf(mp(full, MorphemeRole.STEM, "stem"))
+            },
+        )
+    }
+
+    private fun buildNominalTable(ug: String, possHint: String): InflectionTable {
         val back = isBackHarmony(ug)
         val vl = endsWithVoiceless(ug)
         val raisedStem = raiseFinalOpenVowel(ug)
@@ -595,47 +835,80 @@ object UyghurMorphology {
         )
 
         val irr = IRREGULAR_POSS_STEMS[ug]
-        val possForms = if (irr != null) {
-            listOf(
-                InflectionForm(
-                    "poss_1sg", irr.first, UyghurScriptConverter.arabicToLatin(irr.first),
-                    listOf(mp(irr.first.dropLast(2), MorphemeRole.STEM, "stem"), mp(irr.first.takeLast(2), MorphemeRole.POSSESSIVE, "poss_1sg")),
-                ),
-                InflectionForm(
-                    "poss_2sg", irr.second, UyghurScriptConverter.arabicToLatin(irr.second),
-                    listOf(mp(irr.second.dropLast(2), MorphemeRole.STEM, "stem"), mp(irr.second.takeLast(2), MorphemeRole.POSSESSIVE, "poss_2sg")),
-                ),
-                InflectionForm(
-                    "poss_3", irr.third, UyghurScriptConverter.arabicToLatin(irr.third),
-                    listOf(mp(irr.third.dropLast(1), MorphemeRole.STEM, "stem"), mp(irr.third.takeLast(1), MorphemeRole.POSSESSIVE, "poss_3")),
-                ),
+        val hintForms = possHint.split(Regex("[،,]+"))
+            .map { UyghurScriptConverter.normalizeArabic(it.trim()) }
+            .filter { it.isNotEmpty() }
+
+        var isIrreg = irr != null
+        val possForms = when {
+            irr != null -> listOf(
+                splitPossForm("poss_1sg", irr.first, listOf("ۈم", "ۇم", "ىم", "م"), "poss_1sg"),
+                splitPossForm("poss_2sg", irr.second, listOf("ۈڭ", "ۇڭ", "ىڭ", "ڭ"), "poss_2sg"),
+                splitPossForm("poss_3", irr.third, listOf("سى", "ى"), "poss_3"),
             )
-        } else {
-            val endsV = endsWithVowel(ug)
-            val pv = possessiveVowel(ug, back)
-            val p1 = if (endsV) "م" else "${pv}م"
-            val p2 = if (endsV) "ڭ" else "${pv}ڭ"
-            val p3 = if (endsV) "سى" else "ى"
-            val p1pl = if (endsV) "مىز" else "${pv}مىز"
-            val pStem = if (endsV) raisedStem else ug
-            listOf(
-                makeForm("poss_1sg", pStem, p1 to (MorphemeRole.POSSESSIVE to "poss_1sg")),
-                makeForm("poss_2sg", pStem, p2 to (MorphemeRole.POSSESSIVE to "poss_2sg")),
-                makeForm("poss_3", pStem, p3 to (MorphemeRole.POSSESSIVE to "poss_3")),
-                makeForm("poss_1pl", pStem, p1pl to (MorphemeRole.POSSESSIVE to "poss_1pl")),
-            )
+            hintForms.size == 3 -> {
+                isIrreg = true
+                val f1 = splitPossForm("poss_1sg", hintForms[0], listOf("ۈم", "ۇم", "ىم", "م"), "poss_1sg")
+                val f2 = splitPossForm("poss_2sg", hintForms[1], listOf("ۈڭ", "ۇڭ", "ىڭ", "ڭ"), "poss_2sg")
+                val f3 = splitPossForm("poss_3", hintForms[2], listOf("سى", "ى"), "poss_3")
+                val stem1pl = f1.parts.first().arabic
+                val sfx1pl = if (endsWithVowel(stem1pl)) "مىز" else possessiveVowel(stem1pl) + "مىز"
+                listOf(f1, f2, f3, makeForm("poss_1pl", stem1pl, sfx1pl to (MorphemeRole.POSSESSIVE to "poss_1pl")))
+            }
+            hintForms.size == 1 -> {
+                val f3 = hintForms[0]
+                if (f3.endsWith("سى") && f3.length > 2) {
+                    val stem = f3.dropLast(2)
+                    isIrreg = stem != raisedStem
+                    listOf(
+                        makeForm("poss_1sg", stem, "م" to (MorphemeRole.POSSESSIVE to "poss_1sg")),
+                        makeForm("poss_2sg", stem, "ڭ" to (MorphemeRole.POSSESSIVE to "poss_2sg")),
+                        makeForm("poss_3", stem, "سى" to (MorphemeRole.POSSESSIVE to "poss_3")),
+                        makeForm("poss_1pl", stem, "مىز" to (MorphemeRole.POSSESSIVE to "poss_1pl")),
+                    )
+                } else if (f3.endsWith("ى") && f3.length > 1) {
+                    val stem = f3.dropLast(1)
+                    isIrreg = stem != ug
+                    val pv = if (stem != ug) "ى" else possessiveVowel(ug)
+                    listOf(
+                        makeForm("poss_1sg", stem, "${pv}م" to (MorphemeRole.POSSESSIVE to "poss_1sg")),
+                        makeForm("poss_2sg", stem, "${pv}ڭ" to (MorphemeRole.POSSESSIVE to "poss_2sg")),
+                        makeForm("poss_3", stem, "ى" to (MorphemeRole.POSSESSIVE to "poss_3")),
+                        makeForm("poss_1pl", stem, "${pv}مىز" to (MorphemeRole.POSSESSIVE to "poss_1pl")),
+                    )
+                } else {
+                    defaultPossForms(ug, raisedStem)
+                }
+            }
+            else -> defaultPossForms(ug, raisedStem)
         }
 
         return InflectionTable(
             lemmaArabic = ug,
             lemmaLatin = UyghurScriptConverter.arabicToLatin(ug),
             pos = "noun",
-            isIrregular = irr != null,
+            isIrregular = isIrreg,
             sections = listOf(
                 InflectionSection("cases", cases),
                 InflectionSection("plural", pluralForms),
                 InflectionSection("possessive", possForms),
             ),
+        )
+    }
+
+    private fun defaultPossForms(ug: String, raisedStem: String): List<InflectionForm> {
+        val endsV = endsWithVowel(ug)
+        val pv = possessiveVowel(ug)
+        val p1 = if (endsV) "م" else "${pv}م"
+        val p2 = if (endsV) "ڭ" else "${pv}ڭ"
+        val p3 = if (endsV) "سى" else "ى"
+        val p1pl = if (endsV) "مىز" else "${pv}مىز"
+        val pStem = if (endsV) raisedStem else ug
+        return listOf(
+            makeForm("poss_1sg", pStem, p1 to (MorphemeRole.POSSESSIVE to "poss_1sg")),
+            makeForm("poss_2sg", pStem, p2 to (MorphemeRole.POSSESSIVE to "poss_2sg")),
+            makeForm("poss_3", pStem, p3 to (MorphemeRole.POSSESSIVE to "poss_3")),
+            makeForm("poss_1pl", pStem, p1pl to (MorphemeRole.POSSESSIVE to "poss_1pl")),
         )
     }
 
