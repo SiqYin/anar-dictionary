@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * so dictionary updates never wipe favorites or search history.
  */
 class UserDatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "anar_user.db", null, 2) {
+    SQLiteOpenHelper(context, "anar_user.db", null, 3) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -45,6 +45,24 @@ class UserDatabaseHelper(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS viewed_history (
+                entry_id INTEGER PRIMARY KEY,
+                dir INTEGER NOT NULL,
+                ug TEXT NOT NULL,
+                uly TEXT NOT NULL,
+                zh_sc TEXT NOT NULL,
+                pinyin TEXT NOT NULL,
+                body TEXT NOT NULL,
+                pos TEXT NOT NULL DEFAULT '',
+                tags TEXT NOT NULL DEFAULT '',
+                rank_score INTEGER NOT NULL DEFAULT 50,
+                note_key TEXT NOT NULL DEFAULT '',
+                viewed_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -56,6 +74,26 @@ class UserDatabaseHelper(context: Context) :
                     locale_tag TEXT NOT NULL,
                     explanation TEXT NOT NULL,
                     updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+        if (oldVersion < 3) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS viewed_history (
+                    entry_id INTEGER PRIMARY KEY,
+                    dir INTEGER NOT NULL,
+                    ug TEXT NOT NULL,
+                    uly TEXT NOT NULL,
+                    zh_sc TEXT NOT NULL,
+                    pinyin TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    pos TEXT NOT NULL DEFAULT '',
+                    tags TEXT NOT NULL DEFAULT '',
+                    rank_score INTEGER NOT NULL DEFAULT 50,
+                    note_key TEXT NOT NULL DEFAULT '',
+                    viewed_at INTEGER NOT NULL
                 )
                 """.trimIndent()
             )
@@ -177,6 +215,92 @@ class UserDatabaseHelper(context: Context) :
         }
         writableDatabase.insertWithOnConflict("ai_explanations", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
+
+    fun recordViewedEntry(
+        entryId: Long,
+        dir: Int,
+        ug: String,
+        uly: String,
+        zhSc: String,
+        pinyin: String,
+        body: String,
+        pos: String,
+        tagsCsv: String,
+        rankScore: Int,
+        noteKey: String,
+    ) {
+        val cv = ContentValues().apply {
+            put("entry_id", entryId)
+            put("dir", dir)
+            put("ug", ug)
+            put("uly", uly)
+            put("zh_sc", zhSc)
+            put("pinyin", pinyin)
+            put("body", body)
+            put("pos", pos)
+            put("tags", tagsCsv)
+            put("rank_score", rankScore)
+            put("note_key", noteKey)
+            put("viewed_at", System.currentTimeMillis())
+        }
+        val db = writableDatabase
+        db.insertWithOnConflict("viewed_history", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        db.execSQL(
+            """
+            DELETE FROM viewed_history WHERE entry_id NOT IN (
+                SELECT entry_id FROM viewed_history ORDER BY viewed_at DESC LIMIT 200
+            )
+            """.trimIndent()
+        )
+    }
+
+    fun getViewedHistory(limit: Int = 200): List<RawViewedEntry> {
+        val list = mutableListOf<RawViewedEntry>()
+        readableDatabase.rawQuery(
+            """
+            SELECT entry_id, dir, ug, uly, zh_sc, pinyin, body, pos, tags, rank_score, note_key
+            FROM viewed_history ORDER BY viewed_at DESC LIMIT ?
+            """.trimIndent(),
+            arrayOf(limit.toString()),
+        ).use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    RawViewedEntry(
+                        id = c.getLong(0),
+                        dir = c.getInt(1),
+                        ug = c.getString(2),
+                        uly = c.getString(3),
+                        zhSc = c.getString(4),
+                        pinyin = c.getString(5),
+                        body = c.getString(6),
+                        pos = c.getString(7).orEmpty(),
+                        tagsCsv = c.getString(8).orEmpty(),
+                        rankScore = c.getInt(9),
+                        noteKey = c.getString(10).orEmpty(),
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    fun clearViewedHistory() {
+        writableDatabase.delete("viewed_history", null, null)
+    }
+
+    data class RawViewedEntry(
+        val id: Long,
+        val dir: Int,
+        val ug: String,
+        val uly: String,
+        val zhSc: String,
+        val pinyin: String,
+        val body: String,
+        val pos: String,
+        val tagsCsv: String,
+        val rankScore: Int,
+        val noteKey: String,
+    )
 
     data class RawFavorite(
         val id: Long,

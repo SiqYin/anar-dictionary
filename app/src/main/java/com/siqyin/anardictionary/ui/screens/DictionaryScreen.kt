@@ -69,6 +69,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -77,6 +78,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -129,8 +131,11 @@ fun DictionaryScreen(
     localeTag: String,
     favoriteIds: Set<Long>,
     favorites: List<DictEntry>,
+    viewedHistory: List<DictEntry>,
     history: List<String>,
     onToggleFavorite: (DictEntry) -> Unit,
+    onRecordViewedEntry: (DictEntry) -> Unit,
+    onClearViewedHistory: () -> Unit,
     onClearHistory: () -> Unit,
     onSendToConverter: (String) -> Unit,
     onSendToTranslate: (String, Boolean) -> Unit,
@@ -145,11 +150,17 @@ fun DictionaryScreen(
 ) {
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    var showBookmarks by remember { mutableStateOf(false) }
+    // 0 = Search, 1 = Bookmarks, 2 = Viewed Entry History
+    var activePanel by remember { mutableIntStateOf(0) }
     var selectedEntry by remember { mutableStateOf<DictEntry?>(null) }
     var activeAffix by remember { mutableStateOf<MorphemePart?>(null) }
     var activeWordPopup by remember { mutableStateOf<WordTokenLookup?>(null) }
     val copiedMsg = stringResource(R.string.copied)
+
+    fun openEntry(entry: DictEntry) {
+        selectedEntry = entry
+        onRecordViewedEntry(entry)
+    }
 
     Column(
         modifier = Modifier
@@ -162,7 +173,7 @@ fun DictionaryScreen(
         OutlinedTextField(
             value = query,
             onValueChange = {
-                showBookmarks = false
+                activePanel = 0
                 onQueryChange(it)
             },
             modifier = Modifier.fillMaxWidth(),
@@ -183,27 +194,41 @@ fun DictionaryScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Quick toggle chips + status badge
-        Row(
+        // Quick toggle chips (Bookmarks + Viewed History) + status badge
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FilterChip(
-                selected = showBookmarks,
-                onClick = { showBookmarks = !showBookmarks },
+                selected = activePanel == 1,
+                onClick = { activePanel = if (activePanel == 1) 0 else 1 },
                 shape = RoundedCornerShape(999.dp),
                 label = { Text("${stringResource(R.string.bookmarks)} (${favorites.size})") },
                 leadingIcon = {
                     Icon(
-                        imageVector = if (showBookmarks) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                        imageVector = if (activePanel == 1) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
                 },
             )
 
-            if (query.isNotBlank()) {
+            FilterChip(
+                selected = activePanel == 2,
+                onClick = { activePanel = if (activePanel == 2) 0 else 2 },
+                shape = RoundedCornerShape(999.dp),
+                label = { Text("${stringResource(R.string.viewed_history)} (${viewedHistory.size})") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
+
+            if (query.isNotBlank() && activePanel == 0) {
                 val scriptLabel = when (searchResponse.detectedScript) {
                     DetectedScript.CHINESE -> stringResource(R.string.script_chinese)
                     DetectedScript.UYGHUR_ARABIC -> stringResource(R.string.script_uy_arabic)
@@ -214,6 +239,7 @@ fun DictionaryScreen(
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     ) {
                         Text(
                             text = scriptLabel,
@@ -224,7 +250,7 @@ fun DictionaryScreen(
                         )
                     }
                 }
-            } else if (dbInitState is DbInitState.Ready) {
+            } else if (dbInitState is DbInitState.Ready && activePanel == 0) {
                 val formatted = remember(dbInitState.totalEntries) {
                     NumberFormat.getIntegerInstance().format(dbInitState.totalEntries)
                 }
@@ -232,6 +258,7 @@ fun DictionaryScreen(
                     text = stringResource(R.string.db_ready_count, formatted),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.align(Alignment.CenterVertically),
                 )
             }
         }
@@ -282,7 +309,7 @@ fun DictionaryScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         when {
-            showBookmarks -> {
+            activePanel == 1 -> {
                 if (favorites.isEmpty()) {
                     EmptyCenteredText(stringResource(R.string.empty_favorites))
                 } else {
@@ -298,9 +325,49 @@ fun DictionaryScreen(
                                 useTraditionalChinese = useTraditionalChinese,
                                 isFavorite = true,
                                 onToggleFavorite = { onToggleFavorite(entry) },
-                                onClick = { selectedEntry = entry },
+                                onClick = { openEntry(entry) },
                                 modifier = Modifier.animateItem(),
                             )
+                        }
+                    }
+                }
+            }
+
+            activePanel == 2 -> {
+                if (viewedHistory.isEmpty()) {
+                    EmptyCenteredText(stringResource(R.string.empty_viewed_history))
+                } else {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.viewed_history),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = onClearViewedHistory) {
+                                Text(stringResource(R.string.clear_history))
+                            }
+                        }
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp),
+                        ) {
+                            items(viewedHistory, key = { "hist_${it.id}" }) { entry ->
+                                DictEntryCard(
+                                    entry = entry,
+                                    displayMode = uyghurDisplayMode,
+                                    showPronunciation = showPronunciation,
+                                    useTraditionalChinese = useTraditionalChinese,
+                                    isFavorite = entry.id in favoriteIds,
+                                    onToggleFavorite = { onToggleFavorite(entry) },
+                                    onClick = { openEntry(entry) },
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
                         }
                     }
                 }
@@ -382,7 +449,7 @@ fun DictionaryScreen(
                             onToggleFavorite = { onToggleFavorite(entry) },
                             onClick = {
                                 onSubmitQuery(query)
-                                selectedEntry = entry
+                                openEntry(entry)
                             },
                             modifier = Modifier.animateItem(),
                         )
@@ -450,7 +517,7 @@ fun DictionaryScreen(
             onAffixClick = { activeAffix = it },
             onOpenEntry = { target ->
                 activeWordPopup = null
-                selectedEntry = target
+                openEntry(target)
             },
         )
     }
@@ -1249,7 +1316,7 @@ private fun EntryDetailSheet(
                                                 text = localizedFormLabel(form.labelKey),
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.width(82.dp),
+                                                modifier = Modifier.width(72.dp),
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             MorphemeColoredRow(
@@ -1259,6 +1326,26 @@ private fun EntryDetailSheet(
                                                 compact = true,
                                                 modifier = Modifier.weight(1f),
                                             )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Column(
+                                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                horizontalAlignment = Alignment.End,
+                                            ) {
+                                                InflectionCopyPill(
+                                                    label = stringResource(R.string.ug_script_arabic),
+                                                    contentDescription = stringResource(R.string.copy_arabic),
+                                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    onClick = { onCopy(form.arabic) },
+                                                )
+                                                InflectionCopyPill(
+                                                    label = stringResource(R.string.ug_script_latin),
+                                                    contentDescription = stringResource(R.string.copy_latin),
+                                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    onClick = { onCopy(form.latin) },
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1316,6 +1403,45 @@ private fun EntryDetailSheet(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(R.string.send_to_translate))
             }
+        }
+    }
+}
+
+@Composable
+private fun InflectionCopyPill(
+    label: String,
+    contentDescription: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = containerColor,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.ContentCopy,
+                contentDescription = contentDescription,
+                tint = contentColor,
+                modifier = Modifier.size(12.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 11.sp,
+                color = contentColor,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -19,9 +20,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,6 +100,21 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
+            LaunchedEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (darkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    },
+                )
+            }
+
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
                 LocalLayoutDirection provides layoutDirection,
@@ -128,6 +150,7 @@ private fun AnarRootApp(
     // 3 primary screens: 0 = Dictionary, 1 = Converter, 2 = Translate
     var currentTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showThemeMenu by remember { mutableStateOf(false) }
 
     // Update checker state
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -142,6 +165,7 @@ private fun AnarRootApp(
     var isSearching by remember { mutableStateOf(false) }
     var favoriteIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var favorites by remember { mutableStateOf<List<DictEntry>>(emptyList()) }
+    var viewedHistory by remember { mutableStateOf<List<DictEntry>>(emptyList()) }
     var history by remember { mutableStateOf<List<String>>(emptyList()) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
@@ -161,6 +185,7 @@ private fun AnarRootApp(
             runCatching { app.dictionaryRepository.initialize() }
             favoriteIds = app.dictionaryRepository.getFavoriteIds()
             favorites = app.dictionaryRepository.getFavorites()
+            viewedHistory = app.dictionaryRepository.getViewedHistory()
             history = app.dictionaryRepository.getHistory()
         }
         scope.launch {
@@ -278,6 +303,42 @@ private fun AnarRootApp(
                             )
                         },
                         actions = {
+                            Box {
+                                IconButton(onClick = { showThemeMenu = true }) {
+                                    Icon(
+                                        imageVector = when (prefs.themeMode) {
+                                            ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                                            ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                                            ThemeMode.DARK -> Icons.Outlined.DarkMode
+                                        },
+                                        contentDescription = stringResource(R.string.settings_theme),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showThemeMenu,
+                                    onDismissRequest = { showThemeMenu = false },
+                                ) {
+                                    listOf(
+                                        Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Outlined.BrightnessAuto),
+                                        Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Outlined.LightMode),
+                                        Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Outlined.DarkMode),
+                                    ).forEach { (mode, labelRes, icon) ->
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(labelRes)) },
+                                            leadingIcon = { Icon(icon, contentDescription = null) },
+                                            trailingIcon = {
+                                                if (prefs.themeMode == mode) {
+                                                    Icon(Icons.Default.Check, contentDescription = null)
+                                                }
+                                            },
+                                            onClick = {
+                                                showThemeMenu = false
+                                                scope.launch { app.preferencesRepository.setThemeMode(mode) }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             IconButton(onClick = { showSettings = true }) {
                                 Icon(
                                     imageVector = Icons.Outlined.Settings,
@@ -349,12 +410,25 @@ private fun AnarRootApp(
                                 localeTag = localeTag,
                                 favoriteIds = favoriteIds,
                                 favorites = favorites,
+                                viewedHistory = viewedHistory,
                                 history = history,
                                 onToggleFavorite = { entry ->
                                     scope.launch {
                                         app.dictionaryRepository.toggleFavorite(entry)
                                         favoriteIds = app.dictionaryRepository.getFavoriteIds()
                                         favorites = app.dictionaryRepository.getFavorites()
+                                    }
+                                },
+                                onRecordViewedEntry = { entry ->
+                                    scope.launch {
+                                        app.dictionaryRepository.recordViewedEntry(entry)
+                                        viewedHistory = app.dictionaryRepository.getViewedHistory()
+                                    }
+                                },
+                                onClearViewedHistory = {
+                                    scope.launch {
+                                        app.dictionaryRepository.clearViewedHistory()
+                                        viewedHistory = emptyList()
                                     }
                                 },
                                 onClearHistory = {

@@ -10,6 +10,8 @@
     <string name="clear">تازىلاش</string>
     <string name="bookmarks">ساقلانمىلار</string>
     <string name="history">ئىزدەش تارىخى</string>
+    <string name="viewed_history">تارىخ</string>
+    <string name="empty_viewed_history">تېخى كۆرۈلگەن سۆز يوق، سۆز تەپسىلاتىنى ئاچسىڭىز ئاپتوماتىك خاتىرىلىنىدۇ.</string>
     <string name="clear_history">تازىلاش</string>
     <string name="no_results">ماس كېلىدىغان سۆز تېپىلمىدى.</string>
     <string name="empty_state_prompt">ئەنئەنىۋى، لاتىن (ULY)، قوشۇمچىلىق تۈرلەنگەن سۆز ياكى ئاددىي/مۇرەككەپ خەنزۇچە كىرگۈزسىڭىز ئاپتوماتىك تونۇيدۇ.</string>

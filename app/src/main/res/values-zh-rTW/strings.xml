@@ -10,6 +10,8 @@
     <string name="clear">清空</string>
     <string name="bookmarks">收藏</string>
     <string name="history">搜尋紀錄</string>
+    <string name="viewed_history">歷史紀錄</string>
+    <string name="empty_viewed_history">暫無瀏覽過的詞條，點開具體詞條後會自動記錄。</string>
     <string name="clear_history">清空</string>
     <string name="no_results">找不到相符詞條。</string>
     <string name="empty_state_prompt">支援輸入傳統維文、拉丁維文（ULY）、帶黏著尾綴的變格／變位形式，或簡體／繁體中文（自動識別簡繁）。</string>

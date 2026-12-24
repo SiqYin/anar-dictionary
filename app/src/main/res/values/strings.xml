@@ -10,6 +10,8 @@
     <string name="clear">Clear</string>
     <string name="bookmarks">Bookmarks</string>
     <string name="history">Recent Searches</string>
+    <string name="viewed_history">History</string>
+    <string name="empty_viewed_history">No viewed entries yet. Tap any word entry to record it here.</string>
     <string name="clear_history">Clear</string>
     <string name="no_results">No matching entries found.</string>
     <string name="empty_state_prompt">Enter Uyghur (Arabic, ULY, or inflected forms with suffixes) or Chinese (Simplified or Traditional — auto-detected).</string>

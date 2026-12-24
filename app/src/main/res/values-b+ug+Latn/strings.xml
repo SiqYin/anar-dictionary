@@ -10,6 +10,8 @@
     <string name="clear">Tazilash</string>
     <string name="bookmarks">Saqlanmilar</string>
     <string name="history">Izdesh tarixi</string>
+    <string name="viewed_history">Tarix</string>
+    <string name="empty_viewed_history">Téxi körülgen söz yoq, söz tepsilatini achsingiz aptomatik xatirilinidu.</string>
     <string name="clear_history">Tazilash</string>
     <string name="no_results">Mas kélidighan söz tépilmidi.</string>
     <string name="empty_state_prompt">En’eniwi, Latin (ULY), qoshumchiliq türlengen söz yaki addiy/murekkep Xenzuche kirgüzsingiz aptomatik tonuydu.</string>

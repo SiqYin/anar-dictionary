@@ -558,6 +558,49 @@ class DictionaryRepository(context: Context) {
         userDbHelper.clearHistory()
     }
 
+    suspend fun recordViewedEntry(entry: DictEntry) = withContext(Dispatchers.IO) {
+        userDbHelper.recordViewedEntry(
+            entryId = entry.id,
+            dir = entry.dir,
+            ug = entry.ug,
+            uly = entry.uly,
+            zhSc = entry.zhSc,
+            pinyin = entry.pinyin,
+            body = entry.bodySc,
+            pos = entry.pos,
+            tagsCsv = entry.tags.joinToString(","),
+            rankScore = entry.rankScore,
+            noteKey = entry.noteKey,
+        )
+    }
+
+    suspend fun getViewedHistory(): List<DictEntry> = withContext(Dispatchers.IO) {
+        val cc = getChineseConverter()
+        userDbHelper.getViewedHistory().map { row ->
+            DictEntry(
+                id = row.id,
+                dir = row.dir,
+                ug = row.ug,
+                uly = row.uly,
+                ipa = UyghurPhonetics.toIpa(row.ug),
+                syllables = UyghurPhonetics.toSyllables(row.uly),
+                zhSc = row.zhSc,
+                zhTc = cc.toTraditional(row.zhSc),
+                pinyin = row.pinyin,
+                bodySc = row.body,
+                bodyTc = if (row.dir == 0) cc.toTraditional(row.body) else row.body,
+                pos = row.pos,
+                tags = if (row.tagsCsv.isBlank()) emptyList() else row.tagsCsv.split(',').filter { it.isNotBlank() },
+                rankScore = row.rankScore,
+                noteKey = row.noteKey,
+            )
+        }
+    }
+
+    suspend fun clearViewedHistory() = withContext(Dispatchers.IO) {
+        userDbHelper.clearViewedHistory()
+    }
+
     companion object {
         private const val ENTRY_COLS =
             "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key"

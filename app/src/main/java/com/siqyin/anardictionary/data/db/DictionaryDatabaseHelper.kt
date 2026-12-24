@@ -105,6 +105,6 @@ class DictionaryDatabaseHelper(private val context: Context) {
         private const val DB_NAME = "anar_dict.db"
         // AGP automatically decompresses *.gz assets and strips the .gz extension inside the APK
         private const val ASSET_NAME = "anar_dict.db"
-        private const val DB_VERSION = "3"
+        private const val DB_VERSION = "4"
     }
 }

@@ -159,7 +159,7 @@ CULTURAL_NOTES: dict[str, dict[str, str]] = {
         "zh_hans": "「ئانار」（anar，石榴）既是新疆皮亚曼、叶城等地著名的特色水果，在维吾尔语与中华共同文化意象中也常象征“石榴籽般紧紧抱在一起”、团结、富饶与多子多福。本词典亦以此命名。",
         "zh_hant": "「ئانار」（anar，石榴）既是新疆皮亞曼、葉城等地著名的特色水果，在維吾爾語與中華共同文化意象中也常象徵「石榴籽般緊緊抱在一起」、團結、富饒與多子多福。本詞典亦以此命名。",
         "en": "“ئانار” (anar, pomegranate) is both an iconic fruit of Xinjiang oases and a cultural symbol of unity, abundance, and warmth — and the namesake of this dictionary.",
-        "ja": "「ئانار」（アナル／ザクロ）は新疆の代表的な果実であると同時に、団結・豊饒・子孫繁栄の象徴とされ、本辞典の名の由来でもあります。",
+        "ja": "「ئانار」（アナール／ザクロ）は新疆の代表的な果実であると同時に、団結・豊饒・子孫繁栄の象徴とされ、本辞典の名の由来でもあります。",
         "ug": "«ئانار» شىنجاڭنىڭ داڭلىق مېۋىسى شۇنداقلا ئىتتىپاقلىق، مولچىلىق ۋە بەرىكەتنىڭ سىمۋولىدۇر. مەزكۇر لۇغەتمۇ شۇ نام بىلەن ئاتالغان.",
         "ug_latn": "«Anar» Shinjangning dangliq méwisi shundaqla ittipaqliq, molchiliq we beriketning simwolidur. Mezkur lughetmu shu nam bilen atalghan.",
     },
