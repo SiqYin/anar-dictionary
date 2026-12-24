@@ -6,7 +6,7 @@
     <string name="nav_translate">翻译</string>
     <string name="settings_title">设置</string>
 
-    <string name="search_hint">输入维语（传统/拉丁/带尾缀变体）或中文（简繁均可）…</string>
+    <string name="search_hint">输入维语（传统/拉丁）、中文（简繁）或英语…</string>
     <string name="clear">清空</string>
     <string name="bookmarks">收藏</string>
     <string name="history">搜索历史</string>
@@ -22,16 +22,18 @@
     <string name="dir_zh_uy">汉 → 维</string>
     <string name="script_chinese">中文（自动简繁）</string>
     <string name="script_uy_arabic">传统维文</string>
-    <string name="script_uy_latin">拉丁维文（ULY）</string>
+    <string name="script_uy_latin">拉丁维文 / 英语</string>
     <string name="pronunciation_label">发音指示</string>
     <string name="ipa_label">音标</string>
     <string name="syllables_label">音节</string>
     <string name="traditional_uyghur">传统维文</string>
     <string name="latin_uyghur">拉丁维文（ULY）</string>
     <string name="definition_label">释义</string>
+    <string name="english_label">英语</string>
     <string name="copy_arabic">复制传统维文</string>
     <string name="copy_latin">复制拉丁维文</string>
     <string name="copy_meaning">复制释义</string>
+    <string name="copy_english">复制英语</string>
     <string name="copied">已复制到剪贴板</string>
     <string name="send_to_converter">文字转换</string>
     <string name="send_to_translate">去翻译</string>

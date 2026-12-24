@@ -6,7 +6,7 @@
     <string name="nav_translate">翻訳</string>
     <string name="settings_title">設定</string>
 
-    <string name="search_hint">ウイグル語（アラビア/ULY/活用形）または中国語（簡/繁）…</string>
+    <string name="search_hint">ウイグル語（アラビア/ULY）、中国語、英語…</string>
     <string name="clear">クリア</string>
     <string name="bookmarks">ブックマーク</string>
     <string name="history">検索履歴</string>
@@ -22,16 +22,18 @@
     <string name="dir_zh_uy">中 → ウ</string>
     <string name="script_chinese">中国語（簡繁自動）</string>
     <string name="script_uy_arabic">伝統ウイグル文字</string>
-    <string name="script_uy_latin">ラテン文字（ULY）</string>
+    <string name="script_uy_latin">ラテン（ULY）/ 英語</string>
     <string name="pronunciation_label">発音ガイド</string>
     <string name="ipa_label">IPA</string>
     <string name="syllables_label">音節</string>
     <string name="traditional_uyghur">伝統ウイグル文字</string>
     <string name="latin_uyghur">ラテン文字（ULY）</string>
     <string name="definition_label">意味</string>
+    <string name="english_label">英語</string>
     <string name="copy_arabic">アラビア文字をコピー</string>
     <string name="copy_latin">ULYをコピー</string>
     <string name="copy_meaning">意味をコピー</string>
+    <string name="copy_english">英語をコピー</string>
     <string name="copied">コピーしました</string>
     <string name="send_to_converter">文字変換へ</string>
     <string name="send_to_translate">翻訳へ</string>

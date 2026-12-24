@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * so dictionary updates never wipe favorites or search history.
  */
 class UserDatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "anar_user.db", null, 3) {
+    SQLiteOpenHelper(context, "anar_user.db", null, 4) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -59,6 +59,7 @@ class UserDatabaseHelper(context: Context) :
                 tags TEXT NOT NULL DEFAULT '',
                 rank_score INTEGER NOT NULL DEFAULT 50,
                 note_key TEXT NOT NULL DEFAULT '',
+                en TEXT NOT NULL DEFAULT '',
                 viewed_at INTEGER NOT NULL
             )
             """.trimIndent()
@@ -93,10 +94,17 @@ class UserDatabaseHelper(context: Context) :
                     tags TEXT NOT NULL DEFAULT '',
                     rank_score INTEGER NOT NULL DEFAULT 50,
                     note_key TEXT NOT NULL DEFAULT '',
+                    en TEXT NOT NULL DEFAULT '',
                     viewed_at INTEGER NOT NULL
                 )
                 """.trimIndent()
             )
+        } else if (oldVersion < 4) {
+            try {
+                db.execSQL("ALTER TABLE viewed_history ADD COLUMN en TEXT NOT NULL DEFAULT ''")
+            } catch (_: Exception) {
+                // Column already exists
+            }
         }
     }
 
@@ -228,6 +236,7 @@ class UserDatabaseHelper(context: Context) :
         tagsCsv: String,
         rankScore: Int,
         noteKey: String,
+        en: String,
     ) {
         val cv = ContentValues().apply {
             put("entry_id", entryId)
@@ -241,6 +250,7 @@ class UserDatabaseHelper(context: Context) :
             put("tags", tagsCsv)
             put("rank_score", rankScore)
             put("note_key", noteKey)
+            put("en", en)
             put("viewed_at", System.currentTimeMillis())
         }
         val db = writableDatabase
@@ -258,7 +268,7 @@ class UserDatabaseHelper(context: Context) :
         val list = mutableListOf<RawViewedEntry>()
         readableDatabase.rawQuery(
             """
-            SELECT entry_id, dir, ug, uly, zh_sc, pinyin, body, pos, tags, rank_score, note_key
+            SELECT entry_id, dir, ug, uly, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en
             FROM viewed_history ORDER BY viewed_at DESC LIMIT ?
             """.trimIndent(),
             arrayOf(limit.toString()),
@@ -277,6 +287,7 @@ class UserDatabaseHelper(context: Context) :
                         tagsCsv = c.getString(8).orEmpty(),
                         rankScore = c.getInt(9),
                         noteKey = c.getString(10).orEmpty(),
+                        en = c.getString(11).orEmpty(),
                     )
                 )
             }
@@ -300,6 +311,7 @@ class UserDatabaseHelper(context: Context) :
         val tagsCsv: String,
         val rankScore: Int,
         val noteKey: String,
+        val en: String,
     )
 
     data class RawFavorite(

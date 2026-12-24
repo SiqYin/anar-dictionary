@@ -6,7 +6,7 @@
     <string name="nav_translate">Terjime</string>
     <string name="settings_title">Tengshekler</string>
 
-    <string name="search_hint">Uyghurche (ULY / Ereb / türlengen) yaki Xenzuche…</string>
+    <string name="search_hint">Uyghurche, Xenzuche yaki Inglizche…</string>
     <string name="clear">Tazilash</string>
     <string name="bookmarks">Saqlanmilar</string>
     <string name="history">Izdesh tarixi</string>
@@ -22,16 +22,18 @@
     <string name="dir_zh_uy">ZH → UY</string>
     <string name="script_chinese">Xenzuche (aptomatik)</string>
     <string name="script_uy_arabic">En’eniwi</string>
-    <string name="script_uy_latin">Latin (ULY)</string>
+    <string name="script_uy_latin">Latin (ULY) / EN</string>
     <string name="pronunciation_label">Teleppuz</string>
     <string name="ipa_label">IPA</string>
     <string name="syllables_label">Boghum</string>
     <string name="traditional_uyghur">En’eniwi Uyghurche</string>
     <string name="latin_uyghur">Latin Uyghurche (ULY)</string>
     <string name="definition_label">Menisi</string>
+    <string name="english_label">Inglizche</string>
     <string name="copy_arabic">Erebchini köchürüsh</string>
     <string name="copy_latin">ULY köchürüsh</string>
     <string name="copy_meaning">Menini köchürüsh</string>
+    <string name="copy_english">Inglizchini köchürüsh</string>
     <string name="copied">Köchürüldi</string>
     <string name="send_to_converter">Aylandurush</string>
     <string name="send_to_translate">Terjime</string>

@@ -21,6 +21,11 @@ An **offline Uyghur–Chinese / Chinese–Uyghur dictionary, bidirectional Uyghu
 
 ---
 
+## What's New in v1.2.0
+
+- **Full-Corpus English Glosses & Offline English Search**: Added concise English annotations for all `713,628` entries (`330,454` unique headwords) using **Bilibili `Index-Translate-2B`** enriched with `@gheyret/uyghur-dictionary` and `@gheyret/atalghular`, indexed with SQLite FTS4. Search English words or phrases (`water`, `pomegranate`, `apple`, `school`, `silver`, `five elements`) completely offline; copy English glosses with one tap.
+- **Inflection Copy Pills, Top-Bar Theme Switcher & Viewed History (v1.1.2)**: Added per-row Traditional & Latin copy pills in inflection tables, a Quick Light/Dark/System theme menu in the top bar, a viewed-entry History panel, and corrected Japanese transliteration to `アナール`.
+
 ## What's New in v1.1.0
 
 - **Fixed Traditional Uyghur (RTL) UI Clipping**: Redesigned Translate language selectors into full-width stacked Material You cards with a rotating swap button and clean RTL/BiDi layout across all screens.

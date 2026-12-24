@@ -6,7 +6,7 @@
     <string name="nav_translate">Translate</string>
     <string name="settings_title">Settings</string>
 
-    <string name="search_hint">Search Uyghur (Arabic / ULY / inflected) or Chinese (S / T)…</string>
+    <string name="search_hint">Search Uyghur (Arabic / ULY), Chinese (S/T), or English…</string>
     <string name="clear">Clear</string>
     <string name="bookmarks">Bookmarks</string>
     <string name="history">Recent Searches</string>
@@ -22,16 +22,18 @@
     <string name="dir_zh_uy">ZH → UG</string>
     <string name="script_chinese">Chinese (auto S/T)</string>
     <string name="script_uy_arabic">Uyghur (Arabic)</string>
-    <string name="script_uy_latin">Uyghur (ULY)</string>
+    <string name="script_uy_latin">Uyghur (ULY) / EN</string>
     <string name="pronunciation_label">Pronunciation</string>
     <string name="ipa_label">IPA</string>
     <string name="syllables_label">Syllables</string>
     <string name="traditional_uyghur">Traditional Uyghur</string>
     <string name="latin_uyghur">Latin Uyghur (ULY)</string>
     <string name="definition_label">Definition</string>
+    <string name="english_label">English</string>
     <string name="copy_arabic">Copy Arabic</string>
     <string name="copy_latin">Copy ULY</string>
     <string name="copy_meaning">Copy Meaning</string>
+    <string name="copy_english">Copy English</string>
     <string name="copied">Copied to clipboard</string>
     <string name="send_to_converter">Converter</string>
     <string name="send_to_translate">Translate</string>

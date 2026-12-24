@@ -761,6 +761,17 @@ private fun DictEntryCard(
                     UyghurDisplayBlock(entry, displayMode, large = false)
                 }
 
+                if (entry.en.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = entry.en,
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
                 if (showPronunciation && entry.ipa.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
@@ -1071,6 +1082,20 @@ private fun EntryDetailSheet(
             style = MaterialTheme.typography.bodyMedium,
         )
 
+        if (entry.en.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.english_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = entry.en,
+                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                color = MaterialTheme.colorScheme.tertiary,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+
         // Collapsible "Why does it mean this?" Cultural & Literal Insight Card
         if (showInsightCard) {
             Card(
@@ -1379,6 +1404,14 @@ private fun EntryDetailSheet(
                 leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) },
                 label = { Text(stringResource(R.string.copy_meaning)) },
             )
+            if (entry.en.isNotBlank()) {
+                AssistChip(
+                    onClick = { onCopy(entry.en) },
+                    shape = RoundedCornerShape(999.dp),
+                    leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.copy_english)) },
+                )
+            }
         }
 
         Row(

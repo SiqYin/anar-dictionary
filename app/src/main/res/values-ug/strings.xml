@@ -6,7 +6,7 @@
     <string name="nav_translate">تەرجىمە</string>
     <string name="settings_title">تەڭشەكلەر</string>
 
-    <string name="search_hint">ئۇيغۇرچە (ئەنئەنىۋى/لاتىن/تۈرلەنگەن) ياكى خەنزۇچە…</string>
+    <string name="search_hint">ئۇيغۇرچە، خەنزۇچە ياكى ئىنگلىزچە…</string>
     <string name="clear">تازىلاش</string>
     <string name="bookmarks">ساقلانمىلار</string>
     <string name="history">ئىزدەش تارىخى</string>
@@ -22,16 +22,18 @@
     <string name="dir_zh_uy">خەن → ئۇي</string>
     <string name="script_chinese">خەنزۇچە (ئاپتوماتىك)</string>
     <string name="script_uy_arabic">ئەنئەنىۋى</string>
-    <string name="script_uy_latin">لاتىن (ULY)</string>
+    <string name="script_uy_latin">لاتىن (ULY) / EN</string>
     <string name="pronunciation_label">تەلەپپۇز</string>
     <string name="ipa_label">IPA</string>
     <string name="syllables_label">بوغۇم</string>
     <string name="traditional_uyghur">ئەنئەنىۋى ئۇيغۇرچە</string>
     <string name="latin_uyghur">لاتىن ئۇيغۇرچە (ULY)</string>
     <string name="definition_label">مەنىسى</string>
+    <string name="english_label">ئىنگلىزچە</string>
     <string name="copy_arabic">ئەرەبچىنى كۆچۈرۈش</string>
     <string name="copy_latin">لاتىنچىنى كۆچۈرۈش</string>
     <string name="copy_meaning">مەنىنى كۆچۈرۈش</string>
+    <string name="copy_english">ئىنگلىزچىنى كۆچۈرۈش</string>
     <string name="copied">كۆچۈرۈلدى</string>
     <string name="send_to_converter">ئايلاندۇرۇش</string>
     <string name="send_to_translate">تەرجىمە</string>

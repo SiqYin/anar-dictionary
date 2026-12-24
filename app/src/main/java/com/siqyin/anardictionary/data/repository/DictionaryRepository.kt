@@ -33,6 +33,7 @@ data class DictEntry(
     val tags: List<String> = emptyList(),
     val rankScore: Int = 50,
     val noteKey: String = "",
+    val en: String = "",
 )
 
 data class MorphSearchMatch(
@@ -170,14 +171,49 @@ class DictionaryRepository(context: Context) {
 
                 DetectedScript.UYGHUR_LATIN -> {
                     normalized = UyghurScriptConverter.foldLatinToAscii(q)
+                    val enQuery = q.trim().lowercase()
+                    val ftsTokens = enQuery.split(Regex("[^a-z0-9]+")).filter { it.length >= 2 }
+                    val ftsQuery = if (ftsTokens.isNotEmpty()) ftsTokens.joinToString(" ") { "$it*" } else ""
+
+                    // 1. Exact ULY headword match
                     collect(
                         db, seen, results, limit, cc,
                         "SELECT $ENTRY_COLS FROM entries WHERE uly_ascii = ? ORDER BY rank_score ASC, dir ASC, length(body) ASC LIMIT ?",
                         arrayOf(normalized, limit.toString()),
                     )
-                    if (results.size < 5 && !normalized.contains(' ')) {
+                    val exactUlyCount = results.size
+
+                    // 2. Exact English gloss match (case-insensitive)
+                    if (results.size < limit && enQuery.length >= 2) {
+                        val rem = limit - results.size
+                        collect(
+                            db, seen, results, limit, cc,
+                            "SELECT $ENTRY_COLS FROM entries WHERE en = ? COLLATE NOCASE ORDER BY rank_score ASC, dir DESC, length(ug) ASC LIMIT ?",
+                            arrayOf(enQuery, rem.toString()),
+                        )
+                    }
+                    val hasExactEn = results.size > exactUlyCount
+
+                    // 3. FTS4 word-level English match (handles multi-word phrases & semicolon-separated glosses)
+                    if (results.size < limit && ftsQuery.isNotEmpty()) {
+                        val rem = limit - results.size
+                        try {
+                            collect(
+                                db, seen, results, limit, cc,
+                                "SELECT e.id, e.dir, e.ug, e.zh_sc, e.pinyin, e.body, e.pos, e.tags, e.rank_score, e.note_key, e.en FROM entries e JOIN entries_en_fts f ON e.id = f.docid WHERE f.en MATCH ? ORDER BY e.rank_score ASC, length(e.en) ASC LIMIT ?",
+                                arrayOf(ftsQuery, rem.toString()),
+                            )
+                        } catch (_: Exception) {
+                            // Ignore malformed FTS queries safely
+                        }
+                    }
+
+                    // 4. Inflected Uyghur morphology lookup (only when no exact English match and few ULY hits)
+                    if (!hasExactEn && exactUlyCount < 5 && !normalized.contains(' ')) {
                         morphMatch = collectMorphMatches(db, seen, results, limit, cc, q)
                     }
+
+                    // 5. Prefix ULY match
                     if (results.size < limit) {
                         val rem = limit - results.size
                         collect(
@@ -186,6 +222,18 @@ class DictionaryRepository(context: Context) {
                             arrayOf("$normalized%", normalized, rem.toString()),
                         )
                     }
+
+                    // 6. Prefix English match fallback
+                    if (results.size < limit && enQuery.length >= 2) {
+                        val rem = limit - results.size
+                        collect(
+                            db, seen, results, limit, cc,
+                            "SELECT $ENTRY_COLS FROM entries WHERE en LIKE ? COLLATE NOCASE ORDER BY rank_score ASC, length(en) ASC LIMIT ?",
+                            arrayOf("$enQuery%", rem.toString()),
+                        )
+                    }
+
+                    // 7. Substring ULY fallback
                     if (results.size < limit) {
                         val rem = limit - results.size
                         collect(
@@ -482,6 +530,7 @@ class DictionaryRepository(context: Context) {
         val tagsRaw = c.getString(7).orEmpty()
         val rankScore = c.getInt(8)
         val noteKey = c.getString(9).orEmpty()
+        val en = if (c.columnCount > 10) c.getString(10).orEmpty() else ""
         return DictEntry(
             id = id,
             dir = dir,
@@ -498,6 +547,7 @@ class DictionaryRepository(context: Context) {
             tags = if (tagsRaw.isBlank()) emptyList() else tagsRaw.split(',').filter { it.isNotBlank() },
             rankScore = rankScore,
             noteKey = noteKey,
+            en = en,
         )
     }
 
@@ -571,6 +621,7 @@ class DictionaryRepository(context: Context) {
             tagsCsv = entry.tags.joinToString(","),
             rankScore = entry.rankScore,
             noteKey = entry.noteKey,
+            en = entry.en,
         )
     }
 
@@ -593,6 +644,7 @@ class DictionaryRepository(context: Context) {
                 tags = if (row.tagsCsv.isBlank()) emptyList() else row.tagsCsv.split(',').filter { it.isNotBlank() },
                 rankScore = row.rankScore,
                 noteKey = row.noteKey,
+                en = row.en,
             )
         }
     }
@@ -603,6 +655,6 @@ class DictionaryRepository(context: Context) {
 
     companion object {
         private const val ENTRY_COLS =
-            "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key"
+            "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en"
     }
 }

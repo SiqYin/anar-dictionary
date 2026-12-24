@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import gzip
 import html
+import json
 import re
 import shutil
 import sqlite3
@@ -747,6 +748,126 @@ def copy_opencc_assets() -> None:
         shutil.copy2(src_dir / fname, dst)
 
 
+EN_UG_JSON_URL = "https://raw.githubusercontent.com/gheyret/uyghur-dictionary/main/english-uyghur-dictionary/english-uyghur.json"
+EN_UG_JSON_PATH = CACHE_DIR / "english-uyghur.json"
+ATALGHULAR_URL = "https://raw.githubusercontent.com/gheyret/atalghular/master/atalghular.txt"
+ATALGHULAR_PATH = CACHE_DIR / "atalghular.txt"
+EN_GLOSS_CACHE_DB = CACHE_DIR / "en_gloss_cache.db"
+
+EN_NOTE_OVERRIDES: dict[str, str] = {
+    "four_elements": "four classical elements",
+    "silver_fineness": "silver fineness of coins",
+    "extra_income": "extra income; side earnings",
+}
+
+
+def load_english_sources(t2s: opencc.OpenCC) -> tuple[dict[str, str], dict[str, list[str]]]:
+    """Load Index-Translate-2B zh->en cache + upstream @gheyret EN-UG seeds."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 1. Load zh_en cache produced by scripts/translate_en_glosses.py
+    zh_en: dict[str, str] = {}
+    if EN_GLOSS_CACHE_DB.exists():
+        ec = sqlite3.connect(str(EN_GLOSS_CACHE_DB))
+        try:
+            for zh, en in ec.execute("SELECT zh_sc, en FROM zh_en WHERE en != ''").fetchall():
+                if zh and en:
+                    zh_en[zh] = en.replace("アナル", "アナール").strip()
+        finally:
+            ec.close()
+    print(f"Loaded en_gloss_cache.db: zh_en={len(zh_en):,}")
+
+    # 2. Upstream @gheyret/uyghur-dictionary english-uyghur.json -> ug -> [en]
+    ug_en_lists: dict[str, list[str]] = {}
+    if not EN_UG_JSON_PATH.exists() or EN_UG_JSON_PATH.stat().st_size < 10_000:
+        req = urllib.request.Request(EN_UG_JSON_URL, headers={"User-Agent": "anar-dictionary-builder/1.2"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(EN_UG_JSON_PATH, "wb") as out:
+            shutil.copyfileobj(resp, out)
+    try:
+        data = json.loads(EN_UG_JSON_PATH.read_text(encoding="utf-8", errors="replace"))
+        re_pos_prefix = re.compile(r"^\s*(?:\([^)]*\)\s*)?(?:n|v|vt|vi|adj|adv|prep|conj|pron|num|int|art|indef\.art|pl)\.\s*", re.I)
+        re_circled = re.compile(r"[①-⑳]")
+        for item in data.get("Entries", []):
+            en_head_raw = str(item.get("word", "")).strip()
+            if not en_head_raw or "," in en_head_raw and len(en_head_raw) <= 6:
+                continue
+            en_head = en_head_raw.split(",")[0].strip()
+            if not en_head or len(en_head) < 2 or len(en_head) > 36:
+                continue
+            if not re.match(r"^[A-Za-z][A-Za-z\s\-']*$", en_head):
+                continue
+            defn = str(item.get("definition", ""))
+            defn = re_pos_prefix.sub("", defn)
+            defn = re.split(r"[:：\.。;؛/①-⑳]", re_circled.split(defn, maxsplit=2)[-1] if "①" in defn else defn, maxsplit=1)[0]
+            for seg in re.split(r"[،,]+", defn):
+                ug_tok = normalize_ug(seg.strip().strip(".،,()"))
+                if ug_tok and has_arabic(ug_tok) and " " not in ug_tok and len(ug_tok) >= 2:
+                    lst = ug_en_lists.setdefault(ug_tok, [])
+                    low = en_head.lower()
+                    if low not in {x.lower() for x in lst} and len(lst) < 3:
+                        lst.append(en_head)
+    except Exception as exc:
+        print(f"WARN: failed to parse english-uyghur.json: {exc}")
+
+    # 3. Upstream @gheyret/atalghular trilingual EN-ZH-UG technical terms
+    if not ATALGHULAR_PATH.exists() or ATALGHULAR_PATH.stat().st_size < 10_000:
+        req = urllib.request.Request(ATALGHULAR_URL, headers={"User-Agent": "anar-dictionary-builder/1.2"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(ATALGHULAR_PATH, "wb") as out:
+            shutil.copyfileobj(resp, out)
+    try:
+        for ln in ATALGHULAR_PATH.read_text(encoding="utf-8", errors="replace").lstrip("\ufeff").splitlines():
+            parts = ln.split("\t")
+            if len(parts) < 5:
+                continue
+            en_term = parts[2].strip()
+            zh_term = t2s.convert(parts[3].strip())
+            ug_term = normalize_ug(parts[4].strip())
+            if not en_term or len(en_term) > 64 or has_cjk(en_term) or has_arabic(en_term):
+                continue
+            if zh_term and zh_term not in zh_en:
+                zh_en[zh_term] = en_term
+            if ug_term and has_arabic(ug_term):
+                lst = ug_en_lists.setdefault(ug_term, [])
+                if en_term.lower() not in {x.lower() for x in lst} and len(lst) < 3:
+                    lst.append(en_term)
+    except Exception as exc:
+        print(f"WARN: failed to parse atalghular.txt: {exc}")
+
+    print(f"English sources ready: zh_en={len(zh_en):,}, ug_en_seeds={len(ug_en_lists):,}")
+    return zh_en, ug_en_lists
+
+
+def compose_entry_en(
+    dir_val: int,
+    ug: str,
+    zh_sc: str,
+    note_key: str,
+    zh_en: dict[str, str],
+    ug_en_lists: dict[str, list[str]],
+) -> str:
+    if ug == "بەش ئاناسىرنىڭ بىرى":
+        return "one of the five elements (water)"
+    if note_key in EN_NOTE_OVERRIDES:
+        return EN_NOTE_OVERRIDES[note_key]
+
+    base = zh_en.get(zh_sc, "").strip()
+    seeds = ug_en_lists.get(ug)
+    if seeds and (dir_val == 0 or not base):
+        parts: list[str] = []
+        seen_low: set[str] = set()
+        for s in seeds[:2]:
+            low = s.lower()
+            if low not in seen_low:
+                parts.append(s)
+                seen_low.add(low)
+        if base:
+            base_low = base.lower()
+            if not any(s.lower() in base_low for s in parts):
+                parts.append(base)
+        return "; ".join(parts)[:120].strip()
+    return base[:120].strip()
+
+
 def build_sqlite(
     enriched_rows: list[tuple],
     lexicon_rows: list[tuple[str, str, str, int]],
@@ -773,7 +894,8 @@ def build_sqlite(
                 pos TEXT NOT NULL DEFAULT '',
                 tags TEXT NOT NULL DEFAULT '',
                 rank_score INTEGER NOT NULL DEFAULT 50,
-                note_key TEXT NOT NULL DEFAULT ''
+                note_key TEXT NOT NULL DEFAULT '',
+                en TEXT NOT NULL DEFAULT ''
             )
             """
         )
@@ -811,8 +933,8 @@ def build_sqlite(
         )
         cur.executemany(
             """
-            INSERT INTO entries (dir, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO entries (dir, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             enriched_rows,
         )
@@ -843,6 +965,9 @@ def build_sqlite(
         cur.execute("CREATE INDEX idx_entries_ug ON entries(ug)")
         cur.execute("CREATE INDEX idx_entries_uly_ascii ON entries(uly_ascii)")
         cur.execute("CREATE INDEX idx_entries_zh_sc ON entries(zh_sc)")
+        cur.execute("CREATE INDEX idx_entries_en ON entries(en COLLATE NOCASE)")
+        cur.execute('CREATE VIRTUAL TABLE entries_en_fts USING fts4(content="entries", en)')
+        cur.execute("INSERT INTO entries_en_fts(docid, en) SELECT id, en FROM entries WHERE en != ''")
         cur.execute("PRAGMA optimize;")
         conn.commit()
         cur.execute("VACUUM;")
@@ -855,30 +980,25 @@ def verify_db() -> None:
     try:
         cur = conn.cursor()
         total = cur.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
+        en_cnt = cur.execute("SELECT COUNT(*) FROM entries WHERE en != ''").fetchone()[0]
         lex_cnt = cur.execute("SELECT COUNT(*) FROM lexicon").fetchone()[0]
         var_cnt = cur.execute("SELECT COUNT(*) FROM lexicon_variants").fetchone()[0]
-        print(f"\n=== DB v3 Audit & Verification ===")
-        print(f"Total entries: {total:,} | lexicon: {lex_cnt:,} | lexicon_variants: {var_cnt:,}")
-        for pos, cnt in cur.execute("SELECT pos, COUNT(*) FROM entries GROUP BY pos ORDER BY COUNT(*) DESC"):
-            print(f"  pos={pos:<14} {cnt:,}")
-        linked = cur.execute("SELECT COUNT(*) FROM entries WHERE note_key != ''").fetchone()[0]
-        print(f"Entries linked to cultural_notes: {linked:,}")
-
-        print("\nSpot-check lexicon roots:")
-        for w in ("بەش", "ياخشى", "تەڭگە", "كۈمۈش", "سۇ", "ئاغىز", "ئاناسىر"):
-            print(" ", w, "->", cur.execute("SELECT pos, poss_hint, is_archaic FROM lexicon WHERE word=?", (w,)).fetchone())
-
-        print("\nSpot-check lexicon_variants:")
-        for s in ("ئاغزى", "ئىلمى", "سۈيى", "بەشى"):
-            print(" ", s, "->", cur.execute("SELECT lemma, tag_id FROM lexicon_variants WHERE surface=?", (s,)).fetchone())
-
-        print("\nTop 6 entries for 水 (sorted by rank_score ASC):")
-        for r in cur.execute("SELECT dir, ug, pos, rank_score, note_key FROM entries WHERE zh_sc='水' ORDER BY rank_score ASC, length(ug) ASC LIMIT 6"):
-            print(" ", r)
-
-        print("\nCheck بەش ئاناسىرنىڭ بىرى & ئاناسىر:")
-        for r in cur.execute("SELECT dir, ug, zh_sc, pos, rank_score, note_key FROM entries WHERE uly_ascii IN ('besh anasirning biri', 'anasir')"):
-            print(" ", r)
+        print(f"\n=== DB v5 Audit & Verification ===")
+        print(f"Total entries: {total:,} | with English: {en_cnt:,} ({en_cnt/total*100:.2f}%) | lexicon: {lex_cnt:,} | variants: {var_cnt:,}")
+        for q in ("water", "pomegranate", "apple", "school", "good"):
+            top = cur.execute(
+                "SELECT dir, ug, zh_sc, en FROM entries WHERE en = ? COLLATE NOCASE ORDER BY rank_score ASC, dir DESC, length(ug) ASC LIMIT 2",
+                (q,),
+            ).fetchall()
+            print(f"  EN exact '{q}': {top}")
+        for q in ("silver", "five elements"):
+            top = cur.execute(
+                "SELECT e.dir, e.ug, e.zh_sc, e.en FROM entries e JOIN entries_en_fts f ON e.id = f.docid WHERE f.en MATCH ? ORDER BY e.rank_score ASC, length(e.en) ASC LIMIT 3",
+                (q,),
+            ).fetchall()
+            print(f"  EN FTS '{q}': {top}")
+        ja_bad = cur.execute("SELECT COUNT(*) FROM cultural_notes WHERE ja LIKE '%アナル%'").fetchone()[0]
+        print(f"  cultural_notes remaining アナル: {ja_bad}")
     finally:
         conn.close()
 
@@ -890,6 +1010,7 @@ def main() -> int:
 
     t2s = opencc.OpenCC("t2s")
     imla_pos, archaic_set, lexicon_rows, variant_rows = load_imlalughet()
+    zh_en, ug_en_lists = load_english_sources(t2s)
 
     dedup: dict[tuple[int, str, str], tuple] = {}
     total_parsed = total_skipped = 0
@@ -926,7 +1047,7 @@ def main() -> int:
         merge_rows(rows)
 
     print(f"Parse summary: ok={total_parsed:,}, skipped={total_skipped:,}, unique={len(dedup):,}")
-    print("=== Auditing & Classifying all entries ===")
+    print("=== Auditing, Classifying & Attaching English Glosses ===")
     enriched: list[tuple] = []
     has_anasir = False
     for dir_val, ug, uly_ascii, zh_sc, pinyin, body in dedup.values():
@@ -935,24 +1056,26 @@ def main() -> int:
         pos, tags, rank_score, note_key = classify_entry(
             dir_val, ug, zh_sc, body, imla_pos, archaic_set
         )
-        enriched.append((dir_val, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key))
+        en_val = compose_entry_en(dir_val, ug, zh_sc, note_key, zh_en, ug_en_lists)
+        enriched.append((dir_val, ug, uly_ascii, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en_val))
 
     if not has_anasir:
         enriched.append((
             0, "ئاناسىر", "anasir", "元素", "",
             "元素；要素（源自阿拉伯语 عناصر，常用于“五行” بەش ئاناسىر、“四行” تۆت ئاناسىر）",
             "noun", "culture", 10, "five_elements",
+            "element; constituent (esp. Five Elements)",
         ))
 
     enriched.sort(key=lambda r: (r[0], r[8], r[3] if r[0] == 1 else r[1]))
 
-    print("=== Building SQLite DB v3 ===")
+    print("=== Building SQLite DB v5 ===")
     build_sqlite(enriched, lexicon_rows, variant_rows)
     raw_mb = RAW_DB_PATH.stat().st_size / 1024 / 1024
     with open(RAW_DB_PATH, "rb") as f_in, gzip.open(GZ_DB_PATH, "wb", compresslevel=9) as f_out:
         shutil.copyfileobj(f_in, f_out, length=1024 * 1024)
     gz_mb = GZ_DB_PATH.stat().st_size / 1024 / 1024
-    print(f"Final DB v3: raw={raw_mb:.2f} MB, gzip={gz_mb:.2f} MB")
+    print(f"Final DB v5: raw={raw_mb:.2f} MB, gzip={gz_mb:.2f} MB")
 
     verify_db()
     copy_opencc_assets()
