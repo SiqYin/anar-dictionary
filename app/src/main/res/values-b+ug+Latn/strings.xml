@@ -159,4 +159,18 @@
     <string name="settings_about_section">Heqqide we ochuq kod rehmet</string>
     <string name="settings_db_stats">Torsiz lughet: %1$s söz</string>
     <string name="settings_credits">Lughet: gheyret/Uyghur-ChineseDictionary we Chinese-UyghurDictionary. Imla: gheyret/imlalughet. Yéziq aylandurush: gheyret/uls. OpenCC. Index-Translate.</string>
+    <string name="affix_suggestion_prompt">«%1$s» ni izdewatamsiz?</string>
+    <string name="affix_detail_meaning">Menisi we grammatikiliq roli</string>
+    <string name="affix_detail_harmony">Sozuq tawush ahangdashliqi we özgirish</string>
+    <string name="affix_detail_variants">Shekilliri we misallar</string>
+    <string name="affix_detail_usage">Ishlitilish orunliri</string>
+    <string name="affix_view_full_guide">Toluq shekil we ishlitilishi</string>
+    <string name="affix_role_case">Kélish qoshumchisi</string>
+    <string name="affix_role_plural">Köplük qoshumchisi</string>
+    <string name="affix_role_possessive">Tewelik qoshumchisi</string>
+    <string name="affix_role_tense">Zaman / meyli</string>
+    <string name="affix_role_negation">Inkar qoshumchisi</string>
+    <string name="affix_role_participle">Süpetdésh / rewishdésh / yüklime</string>
+    <string name="affix_role_person">Shexis qoshumchisi</string>
+    <string name="affix_role_derivational">Söz yasash / derije</string>
 </resources>

@@ -159,4 +159,18 @@
     <string name="settings_about_section">关于与开源致谢</string>
     <string name="settings_db_stats">离线词库：%1$s 条词条</string>
     <string name="settings_credits">词典数据：gheyret/Uyghur-ChineseDictionary 与 gheyret/Chinese-UyghurDictionary。正字法词性：gheyret/imlalughet。文字转换规则：gheyret/uls。简繁转换：OpenCC。在线翻译：bilibili/Index-Translate。</string>
+    <string name="affix_suggestion_prompt">您是否在查询「%1$s」？</string>
+    <string name="affix_detail_meaning">含义与语法功能</string>
+    <string name="affix_detail_harmony">变体与元音和谐规律</string>
+    <string name="affix_detail_variants">全部变体与例词</string>
+    <string name="affix_detail_usage">常见使用场景</string>
+    <string name="affix_view_full_guide">查看完整变体与用法</string>
+    <string name="affix_role_case">格位尾缀</string>
+    <string name="affix_role_plural">复数尾缀</string>
+    <string name="affix_role_possessive">领属尾缀</string>
+    <string name="affix_role_tense">时态 / 语气</string>
+    <string name="affix_role_negation">否定尾缀</string>
+    <string name="affix_role_participle">分词 / 副动词 / 助词</string>
+    <string name="affix_role_person">人称尾缀</string>
+    <string name="affix_role_derivational">构词 / 语态</string>
 </resources>

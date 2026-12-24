@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -55,6 +56,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.data.db.DbInitState
 import com.siqyin.anardictionary.data.prefs.ThemeMode
@@ -69,6 +71,7 @@ import com.siqyin.anardictionary.data.update.SemVerComparator
 import com.siqyin.anardictionary.data.update.UpdateInfo
 import com.siqyin.anardictionary.ui.LocaleHelper
 import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
+import com.siqyin.anardictionary.ui.screens.AffixDetailScreen
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
 import com.siqyin.anardictionary.ui.screens.DictionaryScreen
 import com.siqyin.anardictionary.ui.screens.SettingsScreen
@@ -150,7 +153,16 @@ private fun AnarRootApp(
     // 3 primary screens: 0 = Dictionary, 1 = Converter, 2 = Translate
     var currentTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var activeAffixGuide by remember { mutableStateOf<AffixGuide?>(null) }
     var showThemeMenu by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showSettings || activeAffixGuide != null) {
+        if (showSettings) {
+            showSettings = false
+        } else {
+            activeAffixGuide = null
+        }
+    }
 
     // Update checker state
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
@@ -234,10 +246,16 @@ private fun AnarRootApp(
         }
     }
 
+    val overlayKey = when {
+        showSettings -> 1
+        activeAffixGuide != null -> 2
+        else -> 0
+    }
+
     AnimatedContent(
-        targetState = showSettings,
+        targetState = overlayKey,
         transitionSpec = {
-            if (targetState) {
+            if (targetState > initialState) {
                 (slideInHorizontally(tween(260)) { it / 3 } + fadeIn(tween(220))) togetherWith
                     (slideOutHorizontally(tween(220)) { -it / 4 } + fadeOut(tween(180)))
             } else {
@@ -246,8 +264,16 @@ private fun AnarRootApp(
             }
         },
         label = "settings_transition",
-    ) { isSettingsOpen ->
-        if (isSettingsOpen) {
+    ) { screenState ->
+        if (screenState == 2 && activeAffixGuide != null) {
+            AffixDetailScreen(
+                guide = activeAffixGuide!!,
+                displayMode = prefs.uyghurDisplayMode,
+                localeTag = localeTag,
+                onBack = { activeAffixGuide = null },
+                onNotify = ::showToast,
+            )
+        } else if (screenState == 1) {
             SettingsScreen(
                 prefs = prefs,
                 totalDbEntries = (dbInitState as? DbInitState.Ready)?.totalEntries ?: 0,
@@ -489,6 +515,7 @@ private fun AnarRootApp(
                                     }
                                     res
                                 },
+                                onOpenAffixGuide = { guide -> activeAffixGuide = guide },
                                 onNotify = ::showToast,
                             )
 

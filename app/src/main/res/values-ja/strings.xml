@@ -159,4 +159,18 @@
     <string name="settings_about_section">このアプリについて・謝辞</string>
     <string name="settings_db_stats">オフライン辞典：%1$s 項目</string>
     <string name="settings_credits">辞典データ：gheyret/Uyghur-ChineseDictionary・gheyret/Chinese-UyghurDictionary。正書法・品詞：gheyret/imlalughet。文字変換：gheyret/uls。簡繁変換：OpenCC。翻訳：bilibili/Index-Translate。</string>
+    <string name="affix_suggestion_prompt">「%1$s」をお探しですか？</string>
+    <string name="affix_detail_meaning">意味と文法機能</string>
+    <string name="affix_detail_harmony">母音調和と音韻変化</string>
+    <string name="affix_detail_variants">異形態と用例</string>
+    <string name="affix_detail_usage">主な使用場面</string>
+    <string name="affix_view_full_guide">詳細な変化・用法を見る</string>
+    <string name="affix_role_case">格接尾辞</string>
+    <string name="affix_role_plural">複数接尾辞</string>
+    <string name="affix_role_possessive">所有接尾辞</string>
+    <string name="affix_role_tense">時制・法</string>
+    <string name="affix_role_negation">否定接尾辞</string>
+    <string name="affix_role_participle">分詞・副動詞・助詞</string>
+    <string name="affix_role_person">人称語尾</string>
+    <string name="affix_role_derivational">派生・態</string>
 </resources>

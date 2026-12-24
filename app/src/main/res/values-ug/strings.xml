@@ -159,4 +159,18 @@
     <string name="settings_about_section">ھەققىدە ۋە ئوچۇق كود رەھمەت</string>
     <string name="settings_db_stats">تورسىز لۇغەت: %1$s سۆز</string>
     <string name="settings_credits">لۇغەت: gheyret/Uyghur-ChineseDictionary ۋە Chinese-UyghurDictionary. ئىملا: gheyret/imlalughet. يېزىق ئايلاندۇرۇش: gheyret/uls. OpenCC. Index-Translate.</string>
+    <string name="affix_suggestion_prompt">«%1$s» نى ئىزدەۋاتامسىز؟</string>
+    <string name="affix_detail_meaning">مەنىسى ۋە گىرامماتىكىلىق رولى</string>
+    <string name="affix_detail_harmony">سوزۇق تاۋۇش ئاھاڭداشلىقى ۋە ئۆزگىرىش</string>
+    <string name="affix_detail_variants">شەكىللىرى ۋە مىساللار</string>
+    <string name="affix_detail_usage">ئىشلىتىلىش ئورۇنلىرى</string>
+    <string name="affix_view_full_guide">تولۇق شەكىل ۋە ئىشلىتىلىشى</string>
+    <string name="affix_role_case">كېلىش قوشۇمچىسى</string>
+    <string name="affix_role_plural">كۆپلۈك قوشۇمچىسى</string>
+    <string name="affix_role_possessive">تەۋەلىك قوشۇمچىسى</string>
+    <string name="affix_role_tense">زامان / مەيلى</string>
+    <string name="affix_role_negation">ئىنكار قوشۇمچىسى</string>
+    <string name="affix_role_participle">سۈپەتدېش / رەۋىشدېش / يۈكلىمە</string>
+    <string name="affix_role_person">شەخس قوشۇمچىسى</string>
+    <string name="affix_role_derivational">سۆز ياساش / دەرىجە</string>
 </resources>

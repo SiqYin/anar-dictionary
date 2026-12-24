@@ -164,4 +164,18 @@
     <string name="settings_about_section">About &amp; Open-Source Credits</string>
     <string name="settings_db_stats">Offline dictionary: %1$s entries</string>
     <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Orthography &amp; POS: gheyret/imlalughet. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate.</string>
+    <string name="affix_suggestion_prompt">Are you looking up “%1$s”?</string>
+    <string name="affix_detail_meaning">Meaning &amp; Function</string>
+    <string name="affix_detail_harmony">Vowel Harmony &amp; Alternation</string>
+    <string name="affix_detail_variants">Variants &amp; Examples</string>
+    <string name="affix_detail_usage">Usage Scenarios</string>
+    <string name="affix_view_full_guide">View full guide</string>
+    <string name="affix_role_case">Case Suffix</string>
+    <string name="affix_role_plural">Plural Suffix</string>
+    <string name="affix_role_possessive">Possessive Suffix</string>
+    <string name="affix_role_tense">Tense / Mood</string>
+    <string name="affix_role_negation">Negation</string>
+    <string name="affix_role_participle">Participle / Particle</string>
+    <string name="affix_role_person">Person Ending</string>
+    <string name="affix_role_derivational">Derivational / Voice</string>
 </resources>

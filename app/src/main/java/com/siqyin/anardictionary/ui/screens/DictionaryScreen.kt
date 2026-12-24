@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
@@ -146,6 +147,7 @@ fun DictionaryScreen(
     onGetLexiconPossHint: suspend (ug: String) -> String,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
+    onOpenAffixGuide: (AffixGuide) -> Unit,
     onNotify: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -306,6 +308,28 @@ fun DictionaryScreen(
             )
         }
 
+        // Affix suggestion bubble: strictly placed below Bookmarks/History chips and above results
+        AnimatedVisibility(
+            visible = activePanel == 0 && query.isNotBlank() && searchResponse.affixSuggestions.isNotEmpty(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                searchResponse.affixSuggestions.forEach { guide ->
+                    AffixSuggestionBubble(
+                        guide = guide,
+                        localeTag = localeTag,
+                        onClick = { onOpenAffixGuide(guide) },
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(6.dp))
 
         when {
@@ -417,8 +441,12 @@ fun DictionaryScreen(
                 }
             }
 
-            searchResponse.entries.isEmpty() && !isSearching -> {
+            searchResponse.entries.isEmpty() && searchResponse.affixSuggestions.isEmpty() && !isSearching -> {
                 EmptyCenteredText(stringResource(R.string.no_results))
+            }
+
+            searchResponse.entries.isEmpty() && !isSearching -> {
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             else -> {
@@ -529,7 +557,62 @@ fun DictionaryScreen(
             part = affix,
             localeTag = localeTag,
             onDismiss = { activeAffix = null },
+            onOpenFullGuide = { guide ->
+                activeAffix = null
+                onOpenAffixGuide(guide)
+            },
         )
+    }
+}
+
+@Composable
+private fun AffixSuggestionBubble(
+    guide: AffixGuide,
+    localeTag: String,
+    onClick: () -> Unit,
+) {
+    val fg = morphemeColor(guide.role)
+    val bg = morphemeContainerColor(guide.role)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .border(
+                width = 1.dp,
+                color = fg.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(18.dp),
+            )
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = bg,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AutoAwesome,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.affix_suggestion_prompt, guide.shortNameFor(localeTag)),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 

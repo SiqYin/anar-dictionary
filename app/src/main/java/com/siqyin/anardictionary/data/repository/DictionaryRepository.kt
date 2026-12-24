@@ -4,9 +4,11 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.siqyin.anardictionary.core.chinese.ChineseConverter
+import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
+import com.siqyin.anardictionary.core.uyghur.UyghurAffixCatalog
 import com.siqyin.anardictionary.core.uyghur.UyghurMorphology
 import com.siqyin.anardictionary.core.uyghur.UyghurPhonetics
 import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
@@ -65,6 +67,7 @@ data class SearchResponse(
     val normalizedQuery: String,
     val entries: List<DictEntry>,
     val morphMatch: MorphSearchMatch? = null,
+    val affixSuggestions: List<AffixGuide> = emptyList(),
 )
 
 class DictionaryRepository(context: Context) {
@@ -254,12 +257,16 @@ class DictionaryRepository(context: Context) {
                 }
             }
 
+            val chineseNorm = if (script == DetectedScript.CHINESE) cc.toSimplified(q) else ""
+            val affixSuggestions = UyghurAffixCatalog.matchQuery(q, chineseNorm)
+
             SearchResponse(
                 query = q,
                 detectedScript = script,
                 normalizedQuery = normalized,
                 entries = results,
                 morphMatch = morphMatch,
+                affixSuggestions = affixSuggestions,
             )
         }
 

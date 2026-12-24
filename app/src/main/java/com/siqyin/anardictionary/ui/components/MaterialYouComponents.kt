@@ -62,9 +62,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.MorphemeGlossary
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
 import com.siqyin.anardictionary.core.uyghur.MorphemeRole
+import com.siqyin.anardictionary.core.uyghur.UyghurAffixCatalog
 import com.siqyin.anardictionary.data.prefs.UyghurDisplayMode
 import com.siqyin.anardictionary.data.repository.DictEntry
 import com.siqyin.anardictionary.data.repository.WordTokenLookup
@@ -304,11 +306,13 @@ fun AffixGrammarPopover(
     part: MorphemePart,
     localeTag: String,
     onDismiss: () -> Unit,
+    onOpenFullGuide: ((AffixGuide) -> Unit)? = null,
 ) {
     val fg = morphemeColor(part.role)
     val bg = morphemeContainerColor(part.role)
     val title = remember(part.tagId, localeTag) { MorphemeGlossary.titleFor(part.tagId, localeTag) }
     val detail = remember(part.tagId, localeTag) { MorphemeGlossary.detailFor(part.tagId, localeTag) }
+    val fullGuide = remember(part.tagId) { UyghurAffixCatalog.findById(part.tagId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -361,6 +365,15 @@ fun AffixGrammarPopover(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        },
+        dismissButton = if (fullGuide != null && onOpenFullGuide != null) {
+            {
+                TextButton(onClick = { onOpenFullGuide(fullGuide) }) {
+                    Text(stringResource(R.string.affix_view_full_guide))
+                }
+            }
+        } else {
+            null
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
