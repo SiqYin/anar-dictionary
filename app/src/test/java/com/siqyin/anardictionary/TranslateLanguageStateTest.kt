@@ -31,7 +31,7 @@ class TranslateLanguageStateTest {
     }
 
     @Test
-    fun nonUyghurSelection_forcesOtherSideToUyghur() {
+    fun nonUyghurSelection_forcesOtherSideToUyghur_includingJapanese() {
         val start = TranslateLanguageState(inputLang = InputLang.UG, outputLang = OutputLang.ZH)
         val afterInputEn = start.selectInput(InputLang.EN)
         assertEquals(InputLang.EN, afterInputEn.inputLang)
@@ -40,6 +40,24 @@ class TranslateLanguageStateTest {
         val afterOutputEn = afterInputEn.selectOutput(OutputLang.EN)
         assertEquals(InputLang.UG, afterOutputEn.inputLang)
         assertEquals(OutputLang.EN, afterOutputEn.outputLang)
+
+        val afterInputJa = afterOutputEn.selectInput(InputLang.JA)
+        assertEquals(InputLang.JA, afterInputJa.inputLang)
+        assertEquals(OutputLang.UG, afterInputJa.outputLang)
+
+        // Switching input to UG keeps JA remembered as non-UG target
+        val afterSwap = afterInputJa.swap()
+        assertEquals(InputLang.UG, afterSwap.inputLang)
+        assertEquals(OutputLang.JA, afterSwap.outputLang)
+
+        val afterOutputJa = start.selectOutput(OutputLang.JA)
+        assertEquals(InputLang.UG, afterOutputJa.inputLang)
+        assertEquals(OutputLang.JA, afterOutputJa.outputLang)
+
+        // Selecting output UG when input is UG restores last non-UG language (JA)
+        val backToJaIn = afterOutputJa.selectOutput(OutputLang.UG)
+        assertEquals(InputLang.JA, backToJaIn.inputLang)
+        assertEquals(OutputLang.UG, backToJaIn.outputLang)
     }
 
     @Test
@@ -47,19 +65,22 @@ class TranslateLanguageStateTest {
         // Input ZH -> Output UG: no output ZH variant toggle; output UG script toggle visible
         val zhToUg = TranslateLanguageState(inputLang = InputLang.ZH, outputLang = OutputLang.UG)
         assertFalse(zhToUg.showOutputChineseVariant)
-        assertFalse(zhToUg.showInputUyghurScript)
         assertTrue(zhToUg.showOutputUyghurScript)
 
-        // Input UG -> Output ZH: output ZH variant toggle visible; input UG script toggle visible
+        // Input UG -> Output ZH: output ZH variant toggle visible; output UG script toggle hidden
         val ugToZh = zhToUg.swap()
-            .setInputUyghurScript(UyghurScript.LATIN)
+            .setOutputUyghurScript(UyghurScript.LATIN)
             .setOutputChineseVariant(ChineseVariant.TRADITIONAL)
         assertEquals(InputLang.UG, ugToZh.inputLang)
         assertEquals(OutputLang.ZH, ugToZh.outputLang)
         assertTrue(ugToZh.showOutputChineseVariant)
-        assertTrue(ugToZh.showInputUyghurScript)
         assertFalse(ugToZh.showOutputUyghurScript)
-        assertEquals(UyghurScript.LATIN, ugToZh.inputUyghurScript)
+        assertEquals(UyghurScript.LATIN, ugToZh.outputUyghurScript)
         assertEquals(ChineseVariant.TRADITIONAL, ugToZh.outputChineseVariant)
+
+        // Input UG -> Output JA: neither toggle visible
+        val ugToJa = ugToZh.selectOutput(OutputLang.JA)
+        assertFalse(ugToJa.showOutputChineseVariant)
+        assertFalse(ugToJa.showOutputUyghurScript)
     }
 }

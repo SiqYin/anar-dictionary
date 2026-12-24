@@ -111,7 +111,9 @@
     <string name="lang_zh_auto_hint">Addiy we murekkep aptomatik</string>
     <string name="lang_zh_hans">Addiy</string>
     <string name="lang_zh_hant">Murekkep</string>
+    <string name="lang_ja">Yaponche</string>
     <string name="lang_ug">Uyghurche</string>
+    <string name="lang_ug_auto_hint">En’eniwi we Latin yéziqi aptomatik perqlendürülidu</string>
     <string name="ug_script_arabic">En’eniwi</string>
     <string name="ug_script_latin">Latin</string>
     <string name="translate_constraint_note">Shert: kirgüzüsh yaki chiqirish tilining az dégende biri Uyghurche bolushi kérek.</string>

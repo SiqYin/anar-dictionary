@@ -81,4 +81,12 @@ class IndexTranslateClientTest {
             assertFalse("Expected no retry for HTTP $code", IndexTranslateClient.shouldRetryWithFallback(code))
         }
     }
+
+    @Test
+    fun prepareUyghurInput_autoDetectsTraditionalAndLatin() {
+        val arabic = "ياخشىمۇسىز"
+        assertEquals(arabic, IndexTranslateClient.prepareUyghurInput(arabic))
+        assertEquals("ئانار", IndexTranslateClient.prepareUyghurInput("anar"))
+        assertEquals("ياخشىمۇسىز", IndexTranslateClient.prepareUyghurInput("yaxshimusiz"))
+    }
 }

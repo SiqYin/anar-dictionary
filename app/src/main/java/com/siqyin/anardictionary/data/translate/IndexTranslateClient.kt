@@ -1,7 +1,6 @@
 package com.siqyin.anardictionary.data.translate
 
 import com.siqyin.anardictionary.core.chinese.ChineseConverter
-import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -95,20 +94,16 @@ class IndexTranslateClient(
             return@withContext Result.failure(IllegalArgumentException("Empty text"))
         }
 
-        // Normalize Latin Uyghur input to Traditional Uyghur Arabic before sending to Index-Translate
+        // Auto-detect Traditional vs Latin Uyghur input and normalize to Traditional Uyghur Arabic
         val preparedInput = if (state.inputLang == InputLang.UG) {
-            val detected = UyghurScriptConverter.detectScript(text)
-            if (state.inputUyghurScript == UyghurScript.LATIN || detected == DetectedScript.UYGHUR_LATIN) {
-                UyghurScriptConverter.latinToArabic(text)
-            } else {
-                UyghurScriptConverter.normalizeArabic(text)
-            }
+            prepareUyghurInput(text)
         } else {
             text
         }
 
         val targetName = when (state.outputLang) {
             OutputLang.EN -> "英语"
+            OutputLang.JA -> "日语"
             OutputLang.UG -> "维吾尔语"
             OutputLang.ZH -> when (state.outputChineseVariant) {
                 ChineseVariant.SIMPLIFIED -> "简体中文"
@@ -159,7 +154,7 @@ class IndexTranslateClient(
                 }
                 Result.success(TranslationResult(displayText = display, model = servingModel))
             }
-            OutputLang.EN -> {
+            OutputLang.EN, OutputLang.JA -> {
                 Result.success(TranslationResult(displayText = cleaned, model = servingModel))
             }
         }
@@ -359,6 +354,14 @@ class IndexTranslateClient(
         internal fun stripThinkTags(text: String): String {
             val noThink = text.replace(THINK_BLOCK_REGEX, "")
             return if (noThink.contains("</think>")) noThink.substringAfterLast("</think>") else noThink
+        }
+
+        internal fun prepareUyghurInput(text: String): String {
+            return if (UyghurScriptConverter.isArabicDominant(text)) {
+                UyghurScriptConverter.normalizeArabic(text)
+            } else {
+                UyghurScriptConverter.latinToArabic(text)
+            }
         }
     }
 }

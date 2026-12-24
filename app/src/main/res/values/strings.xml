@@ -114,7 +114,9 @@
     <string name="lang_zh_auto_hint">Simplified / Traditional auto-accepted</string>
     <string name="lang_zh_hans">Simplified</string>
     <string name="lang_zh_hant">Traditional</string>
+    <string name="lang_ja">Japanese</string>
     <string name="lang_ug">Uyghur</string>
+    <string name="lang_ug_auto_hint">Traditional / Latin (ULY) auto-detected</string>
     <string name="ug_script_arabic">Traditional</string>
     <string name="ug_script_latin">Latin (ULY)</string>
     <string name="translate_constraint_note">At least one language (Input or Output) must be Uyghur.</string>

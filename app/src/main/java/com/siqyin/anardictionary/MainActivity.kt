@@ -511,9 +511,6 @@ private fun AnarRootApp(
                                 onSelectOutputLang = { lang ->
                                     translateLangState = translateLangState.selectOutput(lang)
                                 },
-                                onSelectInputUgScript = { script ->
-                                    translateLangState = translateLangState.setInputUyghurScript(script)
-                                },
                                 onSelectOutputUgScript = { script ->
                                     translateLangState = translateLangState.setOutputUyghurScript(script)
                                 },

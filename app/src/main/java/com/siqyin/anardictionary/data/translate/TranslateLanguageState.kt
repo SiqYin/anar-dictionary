@@ -4,11 +4,13 @@ package com.siqyin.anardictionary.data.translate
  * Input language options per spec:
  * - English
  * - Chinese (auto-accepts both Simplified and Traditional)
- * - Uyghur (user chooses Traditional Arabic or Latin ULY display)
+ * - Japanese
+ * - Uyghur (auto-detects both Traditional Arabic and Latin ULY)
  */
 enum class InputLang {
     EN,
     ZH,
+    JA,
     UG,
 }
 
@@ -16,11 +18,13 @@ enum class InputLang {
  * Output language options per spec:
  * - English
  * - Chinese (user additionally chooses Simplified or Traditional)
+ * - Japanese
  * - Uyghur (user chooses Traditional Arabic or Latin ULY display)
  */
 enum class OutputLang {
     EN,
     ZH,
+    JA,
     UG,
 }
 
@@ -36,15 +40,14 @@ enum class UyghurScript {
 
 /**
  * Pure state machine enforcing the exact language selection rules for the Translate screen:
- *   1. Two columns: Input language & Output language.
+ *   1. Two sections: Input language & Output language.
  *   2. At least one of Input and Output MUST be Uyghur (and the other non-Uyghur so translation is meaningful).
- *   3. Input options: EN, ZH (S/T unified), UG (Arabic/Latin script choice).
- *   4. Output options: EN, ZH (Simplified/Traditional choice), UG (Arabic/Latin script choice).
+ *   3. Input options: EN, ZH (S/T auto-accepted), JA, UG (Traditional/Latin auto-detected).
+ *   4. Output options: EN, ZH (Simplified/Traditional choice), JA, UG (Arabic/Latin script choice).
  */
 data class TranslateLanguageState(
     val inputLang: InputLang = InputLang.ZH,
     val outputLang: OutputLang = OutputLang.UG,
-    val inputUyghurScript: UyghurScript = UyghurScript.ARABIC,
     val outputUyghurScript: UyghurScript = UyghurScript.ARABIC,
     val outputChineseVariant: ChineseVariant = ChineseVariant.SIMPLIFIED,
     private val lastNonUgLang: String = "ZH",
@@ -59,10 +62,6 @@ data class TranslateLanguageState(
     val showOutputChineseVariant: Boolean
         get() = outputLang == OutputLang.ZH
 
-    /** True when the user can choose Arabic vs Latin Uyghur script on input. */
-    val showInputUyghurScript: Boolean
-        get() = inputLang == InputLang.UG
-
     /** True when the user can choose Arabic vs Latin Uyghur script on output. */
     val showOutputUyghurScript: Boolean
         get() = outputLang == OutputLang.UG
@@ -71,7 +70,11 @@ data class TranslateLanguageState(
         return when (newInput) {
             InputLang.UG -> {
                 val nextOut = if (outputLang == OutputLang.UG) {
-                    if (lastNonUgLang == "EN") OutputLang.EN else OutputLang.ZH
+                    when (lastNonUgLang) {
+                        "EN" -> OutputLang.EN
+                        "JA" -> OutputLang.JA
+                        else -> OutputLang.ZH
+                    }
                 } else {
                     outputLang
                 }
@@ -87,6 +90,11 @@ data class TranslateLanguageState(
                 outputLang = OutputLang.UG,
                 lastNonUgLang = "ZH",
             )
+            InputLang.JA -> copy(
+                inputLang = InputLang.JA,
+                outputLang = OutputLang.UG,
+                lastNonUgLang = "JA",
+            )
         }
     }
 
@@ -94,7 +102,11 @@ data class TranslateLanguageState(
         return when (newOutput) {
             OutputLang.UG -> {
                 val nextIn = if (inputLang == InputLang.UG) {
-                    if (lastNonUgLang == "EN") InputLang.EN else InputLang.ZH
+                    when (lastNonUgLang) {
+                        "EN" -> InputLang.EN
+                        "JA" -> InputLang.JA
+                        else -> InputLang.ZH
+                    }
                 } else {
                     inputLang
                 }
@@ -110,6 +122,11 @@ data class TranslateLanguageState(
                 outputLang = OutputLang.ZH,
                 lastNonUgLang = "ZH",
             )
+            OutputLang.JA -> copy(
+                inputLang = InputLang.UG,
+                outputLang = OutputLang.JA,
+                lastNonUgLang = "JA",
+            )
         }
     }
 
@@ -117,23 +134,22 @@ data class TranslateLanguageState(
         val newIn = when (outputLang) {
             OutputLang.EN -> InputLang.EN
             OutputLang.ZH -> InputLang.ZH
+            OutputLang.JA -> InputLang.JA
             OutputLang.UG -> InputLang.UG
         }
         val newOut = when (inputLang) {
             InputLang.EN -> OutputLang.EN
             InputLang.ZH -> OutputLang.ZH
+            InputLang.JA -> OutputLang.JA
             InputLang.UG -> OutputLang.UG
         }
         return copy(
             inputLang = newIn,
             outputLang = newOut,
-            inputUyghurScript = outputUyghurScript,
-            outputUyghurScript = inputUyghurScript,
+            outputUyghurScript = outputUyghurScript,
+            outputChineseVariant = outputChineseVariant,
         )
     }
-
-    fun setInputUyghurScript(script: UyghurScript): TranslateLanguageState =
-        copy(inputUyghurScript = script)
 
     fun setOutputUyghurScript(script: UyghurScript): TranslateLanguageState =
         copy(outputUyghurScript = script)

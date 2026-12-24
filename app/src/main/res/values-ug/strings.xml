@@ -111,7 +111,9 @@
     <string name="lang_zh_auto_hint">ئاددىي ۋە مۇرەككەپ ئاپتوماتىك</string>
     <string name="lang_zh_hans">ئاددىي</string>
     <string name="lang_zh_hant">مۇرەككەپ</string>
+    <string name="lang_ja">ياپونچە</string>
     <string name="lang_ug">ئۇيغۇرچە</string>
+    <string name="lang_ug_auto_hint">ئەنئەنىۋى ۋە لاتىن يېزىقى ئاپتوماتىك پەرقلەندۈرۈلىدۇ</string>
     <string name="ug_script_arabic">ئەنئەنىۋى</string>
     <string name="ug_script_latin">لاتىن</string>
     <string name="translate_constraint_note">شەرت: كىرگۈزۈش ياكى چىقىرىش تىلىنىڭ ئاز دېگەندە بىرى ئۇيغۇرچە بولۇشى كېرەك.</string>

@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import com.siqyin.anardictionary.data.translate.ChineseVariant
 import com.siqyin.anardictionary.data.translate.InputLang
 import com.siqyin.anardictionary.data.translate.OutputLang
@@ -76,7 +77,6 @@ fun TranslateScreen(
     modelName: String,
     onSelectInputLang: (InputLang) -> Unit,
     onSelectOutputLang: (OutputLang) -> Unit,
-    onSelectInputUgScript: (UyghurScript) -> Unit,
     onSelectOutputUgScript: (UyghurScript) -> Unit,
     onSelectOutputZhVariant: (ChineseVariant) -> Unit,
     onSwap: () -> Unit,
@@ -96,13 +96,14 @@ fun TranslateScreen(
         label = "translate_swap_rotation",
     )
 
-    val inputLangs = remember { listOf(InputLang.EN, InputLang.ZH, InputLang.UG) }
-    val outputLangs = remember { listOf(OutputLang.EN, OutputLang.ZH, OutputLang.UG) }
+    val inputLangs = remember { listOf(InputLang.EN, InputLang.ZH, InputLang.JA, InputLang.UG) }
+    val outputLangs = remember { listOf(OutputLang.EN, OutputLang.ZH, OutputLang.JA, OutputLang.UG) }
     val ugScripts = remember { listOf(UyghurScript.ARABIC, UyghurScript.LATIN) }
     val zhVariants = remember { listOf(ChineseVariant.SIMPLIFIED, ChineseVariant.TRADITIONAL) }
 
     val enLabel = stringResource(R.string.lang_en)
     val zhLabel = stringResource(R.string.lang_zh)
+    val jaLabel = stringResource(R.string.lang_ja)
     val ugLabel = stringResource(R.string.lang_ug)
     val arScriptLabel = stringResource(R.string.ug_script_arabic)
     val laScriptLabel = stringResource(R.string.ug_script_latin)
@@ -167,6 +168,7 @@ fun TranslateScreen(
                         when (it) {
                             InputLang.EN -> enLabel
                             InputLang.ZH -> zhLabel
+                            InputLang.JA -> jaLabel
                             InputLang.UG -> ugLabel
                         }
                     },
@@ -184,17 +186,14 @@ fun TranslateScreen(
                     )
                 }
                 AnimatedVisibility(
-                    visible = state.showInputUyghurScript,
+                    visible = state.inputLang == InputLang.UG,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    AnimatedPillSelector(
-                        items = ugScripts,
-                        selectedIndex = ugScripts.indexOf(state.inputUyghurScript),
-                        labelOf = {
-                            if (it == UyghurScript.ARABIC) arScriptLabel else laScriptLabel
-                        },
-                        onSelect = { _, script -> onSelectInputUgScript(script) },
+                    Text(
+                        text = stringResource(R.string.lang_ug_auto_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -248,6 +247,7 @@ fun TranslateScreen(
                         when (it) {
                             OutputLang.EN -> enLabel
                             OutputLang.ZH -> zhLabel
+                            OutputLang.JA -> jaLabel
                             OutputLang.UG -> ugLabel
                         }
                     },
@@ -295,7 +295,8 @@ fun TranslateScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        val inputIsRtl = state.inputLang == InputLang.UG && state.inputUyghurScript == UyghurScript.ARABIC
+        val inputIsRtl = state.inputLang == InputLang.UG &&
+            UyghurScriptConverter.isArabicDominant(inputText)
         OutlinedTextField(
             value = inputText,
             onValueChange = onInputChange,

@@ -111,7 +111,9 @@
     <string name="lang_zh_auto_hint">兼容简体与繁体，直接输入即可</string>
     <string name="lang_zh_hans">简体中文</string>
     <string name="lang_zh_hant">繁体中文</string>
+    <string name="lang_ja">日语</string>
     <string name="lang_ug">维吾尔语</string>
+    <string name="lang_ug_auto_hint">兼容传统维文与拉丁维文，自动识别，直接输入即可</string>
     <string name="ug_script_arabic">传统维文</string>
     <string name="ug_script_latin">拉丁维文</string>
     <string name="translate_constraint_note">约束：输入语言和输出语言中至少有一个必须是维吾尔语。</string>

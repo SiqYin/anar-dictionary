@@ -176,13 +176,17 @@ fun <T> AnimatedPillSelector(
                     Text(
                         text = labelOf(item),
                         color = textColor,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = if (items.size >= 4) {
+                            MaterialTheme.typography.labelMedium
+                        } else {
+                            MaterialTheme.typography.labelLarge
+                        },
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp),
+                        modifier = Modifier.padding(horizontal = if (items.size >= 4) 3.dp else 6.dp),
                     )
                 }
             }

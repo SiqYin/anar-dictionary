@@ -111,7 +111,9 @@
     <string name="lang_zh_auto_hint">簡体・繁体を自動認識します</string>
     <string name="lang_zh_hans">簡体字</string>
     <string name="lang_zh_hant">繁体字</string>
+    <string name="lang_ja">日本語</string>
     <string name="lang_ug">ウイグル語</string>
+    <string name="lang_ug_auto_hint">伝統文字・ラテン文字を自動認識します</string>
     <string name="ug_script_arabic">伝統文字</string>
     <string name="ug_script_latin">ラテン文字</string>
     <string name="translate_constraint_note">制約：入力・出力のいずれか一方は必ずウイグル語にする必要があります。</string>
