@@ -60,11 +60,11 @@ data class UserPreferences(
 ) {
     companion object {
         const val DEFAULT_INDEX_TRANSLATE_BASE = "https://index-translate.bilibili.com/v1"
-        const val DEFAULT_INDEX_TRANSLATE_MODEL = "Index-Translate-35B-A3B"
+        const val DEFAULT_INDEX_TRANSLATE_MODEL = "Index-Translate-2B"
         val AVAILABLE_MODELS = listOf(
-            "Index-Translate-35B-A3B",
-            "Index-Translate-9B",
             "Index-Translate-2B",
+            "Index-Translate-9B",
+            "Index-Translate-35B-A3B",
         )
     }
 }

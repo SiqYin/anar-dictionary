@@ -132,7 +132,7 @@ fun TranslateScreen(
                 shape = RoundedCornerShape(999.dp),
             ) {
                 Text(
-                    text = modelName.removePrefix("Index-Translate-"),
+                    text = (result?.model ?: modelName).removePrefix("Index-Translate-"),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,

@@ -8,6 +8,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -56,6 +59,11 @@ private data class ChatCompletionResponse(
     )
 }
 
+private data class ChatResult(
+    val content: String,
+    val model: String,
+)
+
 /**
  * OpenAI-compatible client for Bilibili's open-source Index-Translate API
  * (`https://index-translate.bilibili.com/v1/chat/completions`), supporting custom
@@ -70,8 +78,8 @@ class IndexTranslateClient(
     }
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
@@ -109,83 +117,52 @@ class IndexTranslateClient(
         }
 
         val prompt = "请将以下文本翻译为${targetName}，直接输出翻译结果，不要进行任何解释。\n\n$preparedInput"
-        val reqBody = ChatCompletionRequest(
-            model = model,
-            messages = listOf(ChatMessage(role = "user", content = prompt)),
+        val chatResult = executeChatCompletion(
+            prompt = prompt,
             temperature = 0.0,
-            chatTemplateKwargs = ChatTemplateKwargs(enableThinking = false),
-        )
+            apiBaseUrl = apiBaseUrl,
+            requestedModel = model,
+            apiKey = apiKey,
+            emptyErrorMessage = "Empty translation response",
+        ).getOrElse { return@withContext Result.failure(it) }
 
-        val endpoint = apiBaseUrl.trimEnd('/') + "/chat/completions"
-        val jsonMediaType = "application/json; charset=utf-8".toMediaType()
-        val requestBuilder = Request.Builder()
-            .url(endpoint)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", "Index-Translate-Client/1.0")
-            .post(json.encodeToString(ChatCompletionRequest.serializer(), reqBody).toRequestBody(jsonMediaType))
+        val cleaned = chatResult.content
+        val servingModel = chatResult.model
 
-        if (apiKey.isNotBlank()) {
-            requestBuilder.header("Authorization", "Bearer $apiKey")
-        }
-
-        try {
-            client.newCall(requestBuilder.build()).execute().use { resp ->
-                val bodyStr = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(
-                        IOException("HTTP ${resp.code}: ${bodyStr.take(240)}")
+        when (state.outputLang) {
+            OutputLang.UG -> {
+                val arabic = if (UyghurScriptConverter.isArabicDominant(cleaned)) {
+                    UyghurScriptConverter.normalizeArabic(cleaned)
+                } else {
+                    UyghurScriptConverter.latinToArabic(cleaned)
+                }
+                val latin = UyghurScriptConverter.arabicToLatin(arabic)
+                val display = if (state.outputUyghurScript == UyghurScript.ARABIC) arabic else latin
+                Result.success(
+                    TranslationResult(
+                        displayText = display,
+                        uyghurArabic = arabic,
+                        uyghurLatin = latin,
+                        model = servingModel,
                     )
-                }
-                val parsed = json.decodeFromString(ChatCompletionResponse.serializer(), bodyStr)
-                val rawOut = parsed.choices.firstOrNull()?.message?.content.orEmpty()
-                val cleaned = stripThinkTags(rawOut).trim()
-                if (cleaned.isEmpty()) {
-                    return@withContext Result.failure(IOException("Empty translation response"))
-                }
-
-                when (state.outputLang) {
-                    OutputLang.UG -> {
-                        val arabic = if (UyghurScriptConverter.isArabicDominant(cleaned)) {
-                            UyghurScriptConverter.normalizeArabic(cleaned)
-                        } else {
-                            UyghurScriptConverter.latinToArabic(cleaned)
-                        }
-                        val latin = UyghurScriptConverter.arabicToLatin(arabic)
-                        val display = if (state.outputUyghurScript == UyghurScript.ARABIC) arabic else latin
-                        Result.success(
-                            TranslationResult(
-                                displayText = display,
-                                uyghurArabic = arabic,
-                                uyghurLatin = latin,
-                                model = model,
-                            )
-                        )
-                    }
-                    OutputLang.ZH -> {
-                        val conv = chineseConverter()
-                        val display = if (conv != null) {
-                            when (state.outputChineseVariant) {
-                                ChineseVariant.SIMPLIFIED -> conv.toSimplified(cleaned)
-                                ChineseVariant.TRADITIONAL -> conv.toTraditional(cleaned)
-                            }
-                        } else {
-                            cleaned
-                        }
-                        Result.success(TranslationResult(displayText = display, model = model))
-                    }
-                    OutputLang.EN -> {
-                        Result.success(TranslationResult(displayText = cleaned, model = model))
-                    }
-                }
+                )
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+            OutputLang.ZH -> {
+                val conv = chineseConverter()
+                val display = if (conv != null) {
+                    when (state.outputChineseVariant) {
+                        ChineseVariant.SIMPLIFIED -> conv.toSimplified(cleaned)
+                        ChineseVariant.TRADITIONAL -> conv.toTraditional(cleaned)
+                    }
+                } else {
+                    cleaned
+                }
+                Result.success(TranslationResult(displayText = display, model = servingModel))
+            }
+            OutputLang.EN -> {
+                Result.success(TranslationResult(displayText = cleaned, model = servingModel))
+            }
         }
-    }
-
-    private fun stripThinkTags(text: String): String {
-        val noThink = text.replace(Regex("<think>[\\s\\S]*?</think>"), "")
-        return if (noThink.contains("</think>")) noThink.substringAfterLast("</think>") else noThink
     }
 
     suspend fun explainCulturalEntry(
@@ -215,41 +192,173 @@ class IndexTranslateClient(
             if (literalBreakdown.isNotBlank()) appendLine("逐词构成：$literalBreakdown")
         }
 
-        val reqBody = ChatCompletionRequest(
-            model = model,
-            messages = listOf(ChatMessage(role = "user", content = prompt)),
+        executeChatCompletion(
+            prompt = prompt,
             temperature = 0.2,
-            chatTemplateKwargs = ChatTemplateKwargs(enableThinking = false),
-        )
+            apiBaseUrl = apiBaseUrl,
+            requestedModel = model,
+            apiKey = apiKey,
+            emptyErrorMessage = "Empty explanation response",
+        ).map { it.content }
+    }
+
+    private fun executeChatCompletion(
+        prompt: String,
+        temperature: Double,
+        apiBaseUrl: String,
+        requestedModel: String,
+        apiKey: String,
+        emptyErrorMessage: String,
+    ): Result<ChatResult> {
+        val candidates = buildModelCandidates(requestedModel, apiBaseUrl)
+        val isPublic = isPublicBilibiliEndpoint(apiBaseUrl)
         val endpoint = apiBaseUrl.trimEnd('/') + "/chat/completions"
         val jsonMediaType = "application/json; charset=utf-8".toMediaType()
-        val requestBuilder = Request.Builder()
-            .url(endpoint)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", "Index-Translate-Client/1.0")
-            .post(json.encodeToString(ChatCompletionRequest.serializer(), reqBody).toRequestBody(jsonMediaType))
-        if (apiKey.isNotBlank()) {
-            requestBuilder.header("Authorization", "Bearer $apiKey")
+        var lastError: Exception? = null
+
+        for ((index, candidateModel) in candidates.withIndex()) {
+            val hasMore = index < candidates.lastIndex
+            val readTimeoutSec = when {
+                hasMore && candidateModel == MODEL_35B -> 8L
+                hasMore -> 12L
+                isPublic -> 25L
+                else -> 35L
+            }
+            val attemptClient = client.newBuilder()
+                .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
+                .callTimeout(readTimeoutSec + 10L, TimeUnit.SECONDS)
+                .build()
+
+            val reqBody = ChatCompletionRequest(
+                model = candidateModel,
+                messages = listOf(ChatMessage(role = "user", content = prompt)),
+                temperature = temperature,
+                chatTemplateKwargs = ChatTemplateKwargs(enableThinking = false),
+            )
+            val requestBuilder = Request.Builder()
+                .url(endpoint)
+                .header("Content-Type", "application/json")
+                .header("User-Agent", "Index-Translate-Client/1.0")
+                .post(json.encodeToString(ChatCompletionRequest.serializer(), reqBody).toRequestBody(jsonMediaType))
+            if (apiKey.isNotBlank()) {
+                requestBuilder.header("Authorization", "Bearer $apiKey")
+            }
+
+            try {
+                attemptClient.newCall(requestBuilder.build()).execute().use { resp ->
+                    val bodyStr = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        val err = IOException(formatHttpError(resp.code, bodyStr))
+                        if (hasMore && shouldRetryWithFallback(resp.code)) {
+                            lastError = err
+                        } else {
+                            return Result.failure(err)
+                        }
+                    } else {
+                        val parsed = json.decodeFromString(ChatCompletionResponse.serializer(), bodyStr)
+                        val rawOut = parsed.choices.firstOrNull()?.message?.content.orEmpty()
+                        val cleaned = stripThinkTags(rawOut).trim()
+                        if (cleaned.isNotEmpty()) {
+                            return Result.success(ChatResult(content = cleaned, model = candidateModel))
+                        }
+                        val err = IOException(emptyErrorMessage)
+                        if (hasMore) {
+                            lastError = err
+                        } else {
+                            return Result.failure(err)
+                        }
+                    }
+                }
+            } catch (e: IOException) {
+                lastError = e
+                if (!hasMore) {
+                    return Result.failure(e)
+                }
+            } catch (e: Exception) {
+                return Result.failure(e)
+            }
         }
 
-        try {
-            client.newCall(requestBuilder.build()).execute().use { resp ->
-                val bodyStr = resp.body?.string().orEmpty()
-                if (!resp.isSuccessful) {
-                    return@withContext Result.failure(
-                        IOException("HTTP ${resp.code}: ${bodyStr.take(240)}")
-                    )
-                }
-                val parsed = json.decodeFromString(ChatCompletionResponse.serializer(), bodyStr)
-                val rawOut = parsed.choices.firstOrNull()?.message?.content.orEmpty()
-                val cleaned = stripThinkTags(rawOut).trim()
-                if (cleaned.isEmpty()) {
-                    return@withContext Result.failure(IOException("Empty explanation response"))
-                }
-                Result.success(cleaned)
+        return Result.failure(lastError ?: IOException(emptyErrorMessage))
+    }
+
+    companion object {
+        const val MODEL_2B = "Index-Translate-2B"
+        const val MODEL_9B = "Index-Translate-9B"
+        const val MODEL_35B = "Index-Translate-35B-A3B"
+
+        private val TITLE_REGEX = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val H1_REGEX = Regex("<h1[^>]*>(.*?)</h1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+        private val HTML_TAG_REGEX = Regex("<[^>]+>")
+        private val WHITESPACE_REGEX = Regex("\\s+")
+        private val THINK_BLOCK_REGEX = Regex("<think>[\\s\\S]*?</think>")
+
+        internal fun isPublicBilibiliEndpoint(apiBaseUrl: String): Boolean {
+            return apiBaseUrl.lowercase().contains("index-translate.bilibili.com")
+        }
+
+        internal fun buildModelCandidates(requestedModel: String, apiBaseUrl: String): List<String> {
+            val primary = requestedModel.trim().ifEmpty { MODEL_2B }
+            if (!isPublicBilibiliEndpoint(apiBaseUrl)) {
+                return listOf(primary)
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+            return when (primary) {
+                MODEL_2B -> listOf(MODEL_2B, MODEL_9B)
+                MODEL_9B -> listOf(MODEL_9B, MODEL_2B)
+                MODEL_35B -> listOf(MODEL_35B, MODEL_2B)
+                else -> listOf(primary, MODEL_2B)
+            }
+        }
+
+        internal fun shouldRetryWithFallback(httpCode: Int): Boolean {
+            return httpCode in setOf(404, 408, 429, 500, 502, 503, 504)
+        }
+
+        internal fun formatHttpError(code: Int, rawBody: String): String {
+            val trimmed = rawBody.trim()
+            if (trimmed.isEmpty()) {
+                return "HTTP $code"
+            }
+
+            val lower = trimmed.lowercase()
+            val looksLikeHtml = lower.contains("<html") ||
+                lower.contains("<!doctype") ||
+                lower.contains("<title") ||
+                lower.contains("<body") ||
+                lower.contains("<h1")
+
+            if (looksLikeHtml) {
+                val extracted = TITLE_REGEX.find(trimmed)?.groupValues?.getOrNull(1)
+                    ?: H1_REGEX.find(trimmed)?.groupValues?.getOrNull(1)
+                    ?: trimmed.replace(HTML_TAG_REGEX, " ")
+                val clean = extracted.replace(WHITESPACE_REGEX, " ").trim().take(160)
+                return if (clean.isEmpty()) "HTTP $code" else "HTTP $code: $clean"
+            }
+
+            val jsonMessage = tryParseJsonErrorMessage(trimmed)
+            val clean = (jsonMessage ?: trimmed)
+                .replace(WHITESPACE_REGEX, " ")
+                .trim()
+                .take(200)
+            return if (clean.isEmpty()) "HTTP $code" else "HTTP $code: $clean"
+        }
+
+        private fun tryParseJsonErrorMessage(raw: String): String? {
+            if (!raw.startsWith("{")) return null
+            return runCatching {
+                val obj = Json.parseToJsonElement(raw) as? JsonObject ?: return null
+                val errorElem = obj["error"]
+                when (errorElem) {
+                    is JsonObject -> (errorElem["message"] as? JsonPrimitive)?.contentOrNull
+                    is JsonPrimitive -> errorElem.contentOrNull
+                    else -> (obj["message"] as? JsonPrimitive)?.contentOrNull
+                }?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+        }
+
+        internal fun stripThinkTags(text: String): String {
+            val noThink = text.replace(THINK_BLOCK_REGEX, "")
+            return if (noThink.contains("</think>")) noThink.substringAfterLast("</think>") else noThink
         }
     }
 }
