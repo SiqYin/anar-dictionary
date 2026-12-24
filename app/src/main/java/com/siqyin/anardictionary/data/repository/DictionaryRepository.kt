@@ -5,6 +5,9 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import com.siqyin.anardictionary.core.chinese.ChineseConverter
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
+import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
+import com.siqyin.anardictionary.core.uyghur.MorphemePart
+import com.siqyin.anardictionary.core.uyghur.UyghurMorphology
 import com.siqyin.anardictionary.core.uyghur.UyghurPhonetics
 import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import com.siqyin.anardictionary.data.db.DbInitState
@@ -26,6 +29,33 @@ data class DictEntry(
     val pinyin: String,
     val bodySc: String,
     val bodyTc: String,
+    val pos: String = "",
+    val tags: List<String> = emptyList(),
+    val rankScore: Int = 50,
+    val noteKey: String = "",
+)
+
+data class MorphSearchMatch(
+    val surfaceArabic: String,
+    val surfaceLatin: String,
+    val lemmaArabic: String,
+    val lemmaLatin: String,
+    val parts: List<MorphemePart>,
+)
+
+data class WordTokenLookup(
+    val rawToken: String,
+    val cleanArabic: String,
+    val cleanLatin: String,
+    val analysis: MorphAnalysis?,
+    val entries: List<DictEntry>,
+)
+
+data class LiteralTokenGloss(
+    val tokenArabic: String,
+    val tokenLatin: String,
+    val gloss: String,
+    val analysis: MorphAnalysis?,
 )
 
 data class SearchResponse(
@@ -33,6 +63,7 @@ data class SearchResponse(
     val detectedScript: DetectedScript,
     val normalizedQuery: String,
     val entries: List<DictEntry>,
+    val morphMatch: MorphSearchMatch? = null,
 )
 
 class DictionaryRepository(context: Context) {
@@ -75,16 +106,17 @@ class DictionaryRepository(context: Context) {
             val script = UyghurScriptConverter.detectScript(q)
             val seen = HashSet<Long>()
             val results = mutableListOf<DictEntry>()
+            var morphMatch: MorphSearchMatch? = null
 
             val normalized: String
             when (script) {
                 DetectedScript.CHINESE -> {
                     // Auto-normalize Traditional OR Simplified Chinese input to Simplified for lookup
                     normalized = cc.toSimplified(q)
-                    // 1. Exact headword match
+                    // 1. Exact headword match ranked by core score first
                     collect(
                         db, seen, results, limit, cc,
-                        "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE zh_sc = ? ORDER BY dir DESC, length(body) ASC LIMIT ?",
+                        "SELECT $ENTRY_COLS FROM entries WHERE zh_sc = ? ORDER BY rank_score ASC, dir DESC, length(ug) ASC LIMIT ?",
                         arrayOf(normalized, limit.toString()),
                     )
                     // 2. Prefix match
@@ -92,7 +124,7 @@ class DictionaryRepository(context: Context) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE zh_sc LIKE ? AND zh_sc != ? ORDER BY dir DESC, length(zh_sc) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE zh_sc LIKE ? AND zh_sc != ? ORDER BY rank_score ASC, dir DESC, length(zh_sc) ASC LIMIT ?",
                             arrayOf("$normalized%", normalized, rem.toString()),
                         )
                     }
@@ -101,7 +133,7 @@ class DictionaryRepository(context: Context) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE zh_sc LIKE ? OR (dir = 0 AND body LIKE ?) ORDER BY dir DESC, length(zh_sc) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE zh_sc LIKE ? OR (dir = 0 AND body LIKE ?) ORDER BY rank_score ASC, dir DESC, length(zh_sc) ASC LIMIT ?",
                             arrayOf("%$normalized%", "%$normalized%", rem.toString()),
                         )
                     }
@@ -111,14 +143,18 @@ class DictionaryRepository(context: Context) {
                     normalized = UyghurScriptConverter.normalizeArabic(q)
                     collect(
                         db, seen, results, limit, cc,
-                        "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE ug = ? ORDER BY dir ASC, length(body) ASC LIMIT ?",
+                        "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC, length(body) ASC LIMIT ?",
                         arrayOf(normalized, limit.toString()),
                     )
+                    // Inflected query fallback/boost on single token when few exact matches
+                    if (results.size < 5 && !normalized.contains(' ')) {
+                        morphMatch = collectMorphMatches(db, seen, results, limit, cc, normalized)
+                    }
                     if (results.size < limit) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE ug LIKE ? AND ug != ? ORDER BY dir ASC, length(ug) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE ug LIKE ? AND ug != ? ORDER BY rank_score ASC, dir ASC, length(ug) ASC LIMIT ?",
                             arrayOf("$normalized%", normalized, rem.toString()),
                         )
                     }
@@ -126,7 +162,7 @@ class DictionaryRepository(context: Context) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE ug LIKE ? ORDER BY dir ASC, length(ug) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE ug LIKE ? ORDER BY rank_score ASC, dir ASC, length(ug) ASC LIMIT ?",
                             arrayOf("%$normalized%", rem.toString()),
                         )
                     }
@@ -136,14 +172,17 @@ class DictionaryRepository(context: Context) {
                     normalized = UyghurScriptConverter.foldLatinToAscii(q)
                     collect(
                         db, seen, results, limit, cc,
-                        "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE uly_ascii = ? ORDER BY dir ASC, length(body) ASC LIMIT ?",
+                        "SELECT $ENTRY_COLS FROM entries WHERE uly_ascii = ? ORDER BY rank_score ASC, dir ASC, length(body) ASC LIMIT ?",
                         arrayOf(normalized, limit.toString()),
                     )
+                    if (results.size < 5 && !normalized.contains(' ')) {
+                        morphMatch = collectMorphMatches(db, seen, results, limit, cc, q)
+                    }
                     if (results.size < limit) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE uly_ascii LIKE ? AND uly_ascii != ? ORDER BY dir ASC, length(uly_ascii) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE uly_ascii LIKE ? AND uly_ascii != ? ORDER BY rank_score ASC, dir ASC, length(uly_ascii) ASC LIMIT ?",
                             arrayOf("$normalized%", normalized, rem.toString()),
                         )
                     }
@@ -151,7 +190,7 @@ class DictionaryRepository(context: Context) {
                         val rem = limit - results.size
                         collect(
                             db, seen, results, limit, cc,
-                            "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE uly_ascii LIKE ? ORDER BY dir ASC, length(uly_ascii) ASC LIMIT ?",
+                            "SELECT $ENTRY_COLS FROM entries WHERE uly_ascii LIKE ? ORDER BY rank_score ASC, dir ASC, length(uly_ascii) ASC LIMIT ?",
                             arrayOf("%$normalized%", rem.toString()),
                         )
                     }
@@ -161,7 +200,7 @@ class DictionaryRepository(context: Context) {
                     normalized = q
                     collect(
                         db, seen, results, limit, cc,
-                        "SELECT id, dir, ug, zh_sc, pinyin, body FROM entries WHERE zh_sc LIKE ? OR ug LIKE ? OR uly_ascii LIKE ? LIMIT ?",
+                        "SELECT $ENTRY_COLS FROM entries WHERE zh_sc LIKE ? OR ug LIKE ? OR uly_ascii LIKE ? ORDER BY rank_score ASC LIMIT ?",
                         arrayOf("$q%", "$q%", "${q.lowercase()}%", limit.toString()),
                     )
                 }
@@ -172,8 +211,195 @@ class DictionaryRepository(context: Context) {
                 detectedScript = script,
                 normalizedQuery = normalized,
                 entries = results,
+                morphMatch = morphMatch,
             )
         }
+
+    private fun collectMorphMatches(
+        db: SQLiteDatabase,
+        seen: MutableSet<Long>,
+        out: MutableList<DictEntry>,
+        limit: Int,
+        cc: ChineseConverter,
+        queryToken: String,
+    ): MorphSearchMatch? {
+        val analyses = UyghurMorphology.analyze(queryToken)
+        for (analysis in analyses) {
+            for (lemma in analysis.candidateLemmas) {
+                val before = out.size
+                collect(
+                    db, seen, out, minOf(limit, before + 12), cc,
+                    "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 12",
+                    arrayOf(lemma),
+                )
+                if (out.size > before) {
+                    return MorphSearchMatch(
+                        surfaceArabic = analysis.original,
+                        surfaceLatin = UyghurScriptConverter.arabicToLatin(analysis.original),
+                        lemmaArabic = lemma,
+                        lemmaLatin = UyghurScriptConverter.arabicToLatin(lemma),
+                        parts = analysis.parts,
+                    )
+                }
+            }
+        }
+        return null
+    }
+
+    suspend fun getCulturalNote(noteKey: String, localeTag: String): String? =
+        withContext(Dispatchers.IO) {
+            if (noteKey.isBlank()) return@withContext null
+            val col = when (localeTag) {
+                "zh-Hant" -> "zh_hant"
+                "en" -> "en"
+                "ja" -> "ja"
+                "ug" -> "ug"
+                "ug-Latn" -> "ug_latn"
+                else -> "zh_hans"
+            }
+            val db = dictDbHelper.ensureReady()
+            try {
+                db.rawQuery(
+                    "SELECT $col FROM cultural_notes WHERE key = ? LIMIT 1",
+                    arrayOf(noteKey),
+                ).use { c ->
+                    if (c.moveToFirst()) c.getString(0)?.takeIf { it.isNotBlank() } else null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    suspend fun lookupWordToken(token: String): WordTokenLookup = withContext(Dispatchers.IO) {
+        val cleaned = cleanWordToken(token)
+        val arabic = if (UyghurScriptConverter.detectScript(cleaned) == DetectedScript.UYGHUR_LATIN) {
+            UyghurScriptConverter.latinToArabic(cleaned)
+        } else {
+            UyghurScriptConverter.normalizeArabic(cleaned)
+        }
+        val latin = UyghurScriptConverter.arabicToLatin(arabic)
+        val db = dictDbHelper.ensureReady()
+        val cc = getChineseConverter()
+        val seen = HashSet<Long>()
+        val results = mutableListOf<DictEntry>()
+        val analyses = UyghurMorphology.analyze(arabic)
+
+        // 1. Exact lookup first
+        if (arabic.isNotEmpty()) {
+            collect(
+                db, seen, results, 8, cc,
+                "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 8",
+                arrayOf(arabic),
+            )
+        }
+
+        // 2. Try analyzed lemmas (also attach matching analysis even if surface form had an entry)
+        var matchedAnalysis: MorphAnalysis? = null
+        for (a in analyses) {
+            if (results.size >= 8) break
+            for (lemma in a.candidateLemmas) {
+                if (lemma == arabic) continue
+                val before = results.size
+                collect(
+                    db, seen, results, 8, cc,
+                    "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 6",
+                    arrayOf(lemma),
+                )
+                if (results.size > before && matchedAnalysis == null) {
+                    matchedAnalysis = a
+                }
+            }
+        }
+
+        WordTokenLookup(
+            rawToken = token,
+            cleanArabic = arabic,
+            cleanLatin = latin,
+            analysis = matchedAnalysis ?: analyses.firstOrNull { it.parts.size > 1 },
+            entries = results,
+        )
+    }
+
+    suspend fun buildLiteralBreakdown(
+        ugPhrase: String,
+        useTraditionalChinese: Boolean,
+    ): List<LiteralTokenGloss> = withContext(Dispatchers.IO) {
+        val tokens = ugPhrase.split(Regex("\\s+"))
+            .map { cleanWordToken(it) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(12)
+        if (tokens.size < 2) return@withContext emptyList()
+
+        val db = dictDbHelper.ensureReady()
+        val cc = getChineseConverter()
+        val out = mutableListOf<LiteralTokenGloss>()
+
+        for (tok in tokens) {
+            val ar = UyghurScriptConverter.normalizeArabic(tok)
+            val lat = UyghurScriptConverter.arabicToLatin(ar)
+            val analyses = UyghurMorphology.analyze(ar)
+            var matchedEntry: DictEntry? = null
+            var matchedAnalysis: MorphAnalysis? = null
+
+            // Prefer analyzed lemma gloss if it exists, otherwise exact token
+            val temp = mutableListOf<DictEntry>()
+            val seen = HashSet<Long>()
+            collect(
+                db, seen, temp, 3, cc,
+                "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
+                arrayOf(ar),
+            )
+            matchedEntry = temp.firstOrNull()
+
+            if (matchedEntry == null) {
+                for (a in analyses) {
+                    for (lemma in a.candidateLemmas) {
+                        val lTemp = mutableListOf<DictEntry>()
+                        val lSeen = HashSet<Long>()
+                        collect(
+                            db, lSeen, lTemp, 3, cc,
+                            "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
+                            arrayOf(lemma),
+                        )
+                        if (lTemp.isNotEmpty()) {
+                            matchedEntry = lTemp.first()
+                            matchedAnalysis = a
+                            break
+                        }
+                    }
+                    if (matchedEntry != null) break
+                }
+            } else if (analyses.isNotEmpty()) {
+                for (a in analyses) {
+                    if (a.candidateLemmas.any { it != ar && hasExactUg(db, it) }) {
+                        matchedAnalysis = a
+                        break
+                    }
+                }
+            }
+
+            val gloss = if (matchedEntry != null) {
+                val zh = if (useTraditionalChinese) matchedEntry.zhTc else matchedEntry.zhSc
+                zh.take(28)
+            } else {
+                ""
+            }
+            out.add(LiteralTokenGloss(ar, lat, gloss, matchedAnalysis))
+        }
+        out
+    }
+
+    private fun hasExactUg(db: SQLiteDatabase, ug: String): Boolean {
+        return db.rawQuery("SELECT 1 FROM entries WHERE ug = ? LIMIT 1", arrayOf(ug))
+            .use { it.moveToFirst() }
+    }
+
+    private fun cleanWordToken(raw: String): String {
+        return raw.trim()
+            .trim('،', ',', '؛', ';', '؟', '?', '.', '!', '(', ')', '（', '）', '«', '»', '"', '\'', '—', '-', '：', ':')
+            .trim()
+    }
 
     private fun collect(
         db: SQLiteDatabase,
@@ -203,6 +429,10 @@ class DictionaryRepository(context: Context) {
         val zhSc = c.getString(3)
         val pinyin = c.getString(4)
         val bodySc = c.getString(5)
+        val pos = c.getString(6).orEmpty()
+        val tagsRaw = c.getString(7).orEmpty()
+        val rankScore = c.getInt(8)
+        val noteKey = c.getString(9).orEmpty()
         return DictEntry(
             id = id,
             dir = dir,
@@ -215,8 +445,22 @@ class DictionaryRepository(context: Context) {
             pinyin = pinyin,
             bodySc = bodySc,
             bodyTc = if (dir == 0) cc.toTraditional(bodySc) else bodySc,
+            pos = pos,
+            tags = if (tagsRaw.isBlank()) emptyList() else tagsRaw.split(',').filter { it.isNotBlank() },
+            rankScore = rankScore,
+            noteKey = noteKey,
         )
     }
+
+    suspend fun getCachedAiExplanation(entryId: Long, localeTag: String): String? =
+        withContext(Dispatchers.IO) {
+            userDbHelper.getCachedExplanation(entryId.toString(), localeTag)
+        }
+
+    suspend fun saveAiExplanation(entryId: Long, localeTag: String, text: String) =
+        withContext(Dispatchers.IO) {
+            userDbHelper.saveExplanation(entryId.toString(), localeTag, text)
+        }
 
     suspend fun getFavoriteIds(): Set<Long> = withContext(Dispatchers.IO) {
         userDbHelper.getFavoriteIds()
@@ -263,5 +507,10 @@ class DictionaryRepository(context: Context) {
 
     suspend fun clearHistory() = withContext(Dispatchers.IO) {
         userDbHelper.clearHistory()
+    }
+
+    companion object {
+        private const val ENTRY_COLS =
+            "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key"
     }
 }

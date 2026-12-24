@@ -68,7 +68,7 @@ class DictionaryDatabaseHelper(private val context: Context) {
         if (tmpFile.exists()) tmpFile.delete()
 
         // AGP/aapt decompresses anar_dict.db.gz into assets/anar_dict.db inside the APK
-        val estimatedTotal = 185f * 1024f * 1024f
+        val estimatedTotal = 195f * 1024f * 1024f
         var written = 0L
 
         _initState.value = DbInitState.Extracting(0f)
@@ -105,6 +105,6 @@ class DictionaryDatabaseHelper(private val context: Context) {
         private const val DB_NAME = "anar_dict.db"
         // AGP automatically decompresses *.gz assets and strips the .gz extension inside the APK
         private const val ASSET_NAME = "anar_dict.db"
-        private const val DB_VERSION = "1"
+        private const val DB_VERSION = "2"
     }
 }

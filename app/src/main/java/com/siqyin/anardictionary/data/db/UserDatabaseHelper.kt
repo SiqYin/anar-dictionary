@@ -10,7 +10,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * so dictionary updates never wipe favorites or search history.
  */
 class UserDatabaseHelper(context: Context) :
-    SQLiteOpenHelper(context, "anar_user.db", null, 1) {
+    SQLiteOpenHelper(context, "anar_user.db", null, 2) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -35,9 +35,32 @@ class UserDatabaseHelper(context: Context) :
             )
             """.trimIndent()
         )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS ai_explanations (
+                entry_key TEXT PRIMARY KEY,
+                locale_tag TEXT NOT NULL,
+                explanation TEXT NOT NULL,
+                updated_at INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS ai_explanations (
+                    entry_key TEXT PRIMARY KEY,
+                    locale_tag TEXT NOT NULL,
+                    explanation TEXT NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+        }
+    }
 
     fun isFavorite(entryId: Long): Boolean {
         return readableDatabase.rawQuery(
@@ -136,6 +159,23 @@ class UserDatabaseHelper(context: Context) :
 
     fun clearHistory() {
         writableDatabase.delete("history", null, null)
+    }
+
+    fun getCachedExplanation(entryKey: String, localeTag: String): String? {
+        return readableDatabase.rawQuery(
+            "SELECT explanation FROM ai_explanations WHERE entry_key = ? AND locale_tag = ? LIMIT 1",
+            arrayOf(entryKey, localeTag),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    }
+
+    fun saveExplanation(entryKey: String, localeTag: String, explanation: String) {
+        val cv = ContentValues().apply {
+            put("entry_key", entryKey)
+            put("locale_tag", localeTag)
+            put("explanation", explanation)
+            put("updated_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("ai_explanations", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     data class RawFavorite(

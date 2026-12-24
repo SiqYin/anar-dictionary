@@ -1,5 +1,14 @@
 package com.siqyin.anardictionary.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,22 +26,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,30 +67,50 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
+import com.siqyin.anardictionary.core.uyghur.MorphemePart
+import com.siqyin.anardictionary.core.uyghur.MorphemeRole
+import com.siqyin.anardictionary.core.uyghur.UyghurMorphology
+import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import com.siqyin.anardictionary.data.db.DbInitState
 import com.siqyin.anardictionary.data.prefs.UyghurDisplayMode
 import com.siqyin.anardictionary.data.repository.DictEntry
+import com.siqyin.anardictionary.data.repository.LiteralTokenGloss
+import com.siqyin.anardictionary.data.repository.MorphSearchMatch
 import com.siqyin.anardictionary.data.repository.SearchResponse
+import com.siqyin.anardictionary.data.repository.WordTokenLookup
+import com.siqyin.anardictionary.ui.components.AffixGrammarPopover
+import com.siqyin.anardictionary.ui.components.MiniWordPopupDialog
+import com.siqyin.anardictionary.ui.components.MorphemeColoredRow
+import com.siqyin.anardictionary.ui.components.morphemeColor
+import com.siqyin.anardictionary.ui.components.morphemeContainerColor
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -87,6 +125,7 @@ fun DictionaryScreen(
     uyghurDisplayMode: UyghurDisplayMode,
     showPronunciation: Boolean,
     useTraditionalChinese: Boolean,
+    localeTag: String,
     favoriteIds: Set<Long>,
     favorites: List<DictEntry>,
     history: List<String>,
@@ -94,11 +133,19 @@ fun DictionaryScreen(
     onClearHistory: () -> Unit,
     onSendToConverter: (String) -> Unit,
     onSendToTranslate: (String, Boolean) -> Unit,
+    onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
+    onLookupToken: suspend (token: String) -> WordTokenLookup,
+    onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
+    onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
     onNotify: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
     var showBookmarks by remember { mutableStateOf(false) }
     var selectedEntry by remember { mutableStateOf<DictEntry?>(null) }
+    var activeAffix by remember { mutableStateOf<MorphemePart?>(null) }
+    var activeWordPopup by remember { mutableStateOf<WordTokenLookup?>(null) }
     val copiedMsg = stringResource(R.string.copied)
 
     Column(
@@ -126,7 +173,7 @@ fun DictionaryScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(999.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSubmitQuery(query) }),
         )
@@ -139,20 +186,19 @@ fun DictionaryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = showBookmarks,
-                    onClick = { showBookmarks = !showBookmarks },
-                    label = { Text("${stringResource(R.string.bookmarks)} (${favorites.size})") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = if (showBookmarks) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                )
-            }
+            FilterChip(
+                selected = showBookmarks,
+                onClick = { showBookmarks = !showBookmarks },
+                shape = RoundedCornerShape(999.dp),
+                label = { Text("${stringResource(R.string.bookmarks)} (${favorites.size})") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (showBookmarks) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
 
             if (query.isNotBlank()) {
                 val scriptLabel = when (searchResponse.detectedScript) {
@@ -164,13 +210,14 @@ fun DictionaryScreen(
                 if (scriptLabel.isNotEmpty()) {
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(999.dp),
                     ) {
                         Text(
                             text = scriptLabel,
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
@@ -192,6 +239,7 @@ fun DictionaryScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 Card(
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
@@ -220,7 +268,7 @@ fun DictionaryScreen(
             else -> Unit
         }
 
-        if (isSearching) {
+        AnimatedVisibility(visible = isSearching) {
             LinearProgressIndicator(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -248,6 +296,7 @@ fun DictionaryScreen(
                                 isFavorite = true,
                                 onToggleFavorite = { onToggleFavorite(entry) },
                                 onClick = { selectedEntry = entry },
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
@@ -282,11 +331,12 @@ fun DictionaryScreen(
                         }
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             history.forEach { item ->
                                 SuggestionChip(
                                     onClick = { onQueryChange(item) },
+                                    shape = RoundedCornerShape(999.dp),
                                     label = { Text(item) },
                                 )
                             }
@@ -306,6 +356,19 @@ fun DictionaryScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(bottom = 16.dp),
                 ) {
+                    // Morph-match banner when inflected query hit a base lemma
+                    val morphMatch = searchResponse.morphMatch
+                    if (morphMatch != null) {
+                        item(key = "morph_match_banner") {
+                            MorphMatchBanner(
+                                match = morphMatch,
+                                displayMode = uyghurDisplayMode,
+                                onAffixClick = { activeAffix = it },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+
                     items(searchResponse.entries, key = { it.id }) { entry ->
                         DictEntryCard(
                             entry = entry,
@@ -318,6 +381,7 @@ fun DictionaryScreen(
                                 onSubmitQuery(query)
                                 selectedEntry = entry
                             },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -332,11 +396,13 @@ fun DictionaryScreen(
         ModalBottomSheet(
             onDismissRequest = { selectedEntry = null },
             sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             EntryDetailSheet(
                 entry = detail,
                 displayMode = uyghurDisplayMode,
                 useTraditionalChinese = useTraditionalChinese,
+                localeTag = localeTag,
                 isFavorite = detail.id in favoriteIds,
                 onToggleFavorite = { onToggleFavorite(detail) },
                 onCopy = { txt ->
@@ -354,6 +420,118 @@ fun DictionaryScreen(
                     }
                     onSendToTranslate(text, detail.dir == 0)
                 },
+                onAffixClick = { activeAffix = it },
+                onWordTokenClick = { token ->
+                    scope.launch {
+                        activeWordPopup = onLookupToken(token)
+                    }
+                },
+                onLoadCulturalNote = onLoadCulturalNote,
+                onBuildLiteralBreakdown = onBuildLiteralBreakdown,
+                onGetCachedAiExplanation = onGetCachedAiExplanation,
+                onGenerateAiExplanation = onGenerateAiExplanation,
+            )
+        }
+    }
+
+    // Mini word popup for tapped tokens inside multi-word entries
+    val wordPopup = activeWordPopup
+    if (wordPopup != null) {
+        MiniWordPopupDialog(
+            lookup = wordPopup,
+            displayMode = uyghurDisplayMode,
+            useTraditionalChinese = useTraditionalChinese,
+            onDismiss = { activeWordPopup = null },
+            onAffixClick = { activeAffix = it },
+            onOpenEntry = { target ->
+                activeWordPopup = null
+                selectedEntry = target
+            },
+        )
+    }
+
+    // Affix grammar explanation popover
+    val affix = activeAffix
+    if (affix != null) {
+        AffixGrammarPopover(
+            part = affix,
+            localeTag = localeTag,
+            onDismiss = { activeAffix = null },
+        )
+    }
+}
+
+@Composable
+private fun MorphMatchBanner(
+    match: MorphSearchMatch,
+    displayMode: UyghurDisplayMode,
+    onAffixClick: (MorphemePart) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = stringResource(R.string.morph_banner_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+            MorphemeColoredRow(
+                parts = match.parts,
+                displayMode = displayMode,
+                onAffixClick = onAffixClick,
+                compact = true,
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(14.dp),
+                )
+                if (displayMode != UyghurDisplayMode.LATIN_ONLY) {
+                    Text(
+                        text = match.lemmaArabic,
+                        style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Rtl),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                if (displayMode != UyghurDisplayMode.ARABIC_ONLY) {
+                    Text(
+                        text = match.lemmaLatin,
+                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.morph_tap_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
             )
         }
     }
@@ -375,6 +553,7 @@ private fun EmptyCenteredText(message: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DictEntryCard(
     entry: DictEntry,
@@ -384,6 +563,7 @@ private fun DictEntryCard(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val zhHead = if (useTraditionalChinese) entry.zhTc else entry.zhSc
     val zhBody = if (entry.dir == 0) {
@@ -391,30 +571,42 @@ private fun DictEntryCard(
     } else {
         entry.bodySc
     }
+    val starScale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.18f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "fav_bounce",
+    )
 
     Card(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    // Direction tag
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Surface(
+                        shape = RoundedCornerShape(6.dp),
                         color = if (entry.dir == 0) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             MaterialTheme.colorScheme.secondaryContainer
                         },
-                        shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
                             text = if (entry.dir == 0) stringResource(R.string.dir_uy_zh) else stringResource(R.string.dir_zh_uy),
@@ -427,75 +619,82 @@ private fun DictEntryCard(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // Primary Uyghur forms honoring displayMode setting
-                    if (displayMode == UyghurDisplayMode.BOTH || displayMode == UyghurDisplayMode.ARABIC_ONLY) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    val posLabel = localizedPosLabel(entry.pos)
+                    if (posLabel.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                        ) {
                             Text(
-                                text = entry.ug,
-                                style = MaterialTheme.typography.titleLarge.copy(
-                                    fontSize = 21.sp,
-                                    textDirection = TextDirection.Rtl,
-                                ),
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                text = posLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }
-                    if (displayMode == UyghurDisplayMode.BOTH || displayMode == UyghurDisplayMode.LATIN_ONLY) {
-                        Text(
-                            text = entry.uly,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    entry.tags.take(2).forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
                     }
-                    if (showPronunciation && entry.ipa.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "${entry.ipa}  ·  ${entry.syllables}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontStyle = FontStyle.Italic,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    if (entry.noteKey.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Outlined.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(15.dp).align(Alignment.CenterVertically),
                         )
                     }
                 }
 
-                IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = null,
-                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+                Spacer(modifier = Modifier.height(6.dp))
 
-            Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = zhHead,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (entry.pinyin.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(8.dp))
+                if (entry.dir == 0) {
+                    UyghurDisplayBlock(entry, displayMode, large = true)
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = entry.pinyin,
+                        text = zhBody,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = zhHead,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        if (entry.pinyin.isNotEmpty() && showPronunciation) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = entry.pinyin,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    UyghurDisplayBlock(entry, displayMode, large = false)
+                }
+
+                if (showPronunciation && entry.ipa.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "${entry.ipa}  ·  ${entry.syllables}",
                         style = MaterialTheme.typography.labelSmall,
+                        fontStyle = FontStyle.Italic,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -503,12 +702,54 @@ private fun DictEntryCard(
                 }
             }
 
-            if (entry.dir == 0 && zhBody.isNotBlank() && zhBody != zhHead) {
-                Spacer(modifier = Modifier.height(2.dp))
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.size(36.dp).scale(starScale),
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = null,
+                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UyghurDisplayBlock(
+    entry: DictEntry,
+    displayMode: UyghurDisplayMode,
+    large: Boolean,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (displayMode != UyghurDisplayMode.LATIN_ONLY) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Text(
-                    text = zhBody,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = entry.ug,
+                    style = (if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(
+                        fontSize = if (large) 20.sp else 17.sp,
+                        textDirection = TextDirection.Rtl,
+                    ),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (displayMode != UyghurDisplayMode.ARABIC_ONLY) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = entry.uly,
+                    style = (if (large) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium).copy(
+                        textDirection = TextDirection.Ltr,
+                    ),
+                    color = if (displayMode == UyghurDisplayMode.LATIN_ONLY) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    },
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -523,12 +764,20 @@ private fun EntryDetailSheet(
     entry: DictEntry,
     displayMode: UyghurDisplayMode,
     useTraditionalChinese: Boolean,
+    localeTag: String,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onCopy: (String) -> Unit,
     onSendToConverter: () -> Unit,
     onSendToTranslate: () -> Unit,
+    onAffixClick: (MorphemePart) -> Unit,
+    onWordTokenClick: (String) -> Unit,
+    onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
+    onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
+    onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
 ) {
+    val scope = rememberCoroutineScope()
     val zhHead = if (useTraditionalChinese) entry.zhTc else entry.zhSc
     val zhBody = if (entry.dir == 0) {
         if (useTraditionalChinese) entry.bodyTc else entry.bodySc
@@ -536,142 +785,645 @@ private fun EntryDetailSheet(
         entry.bodySc
     }
 
+    val rawTokens = remember(entry.ug) {
+        entry.ug.split(Regex("\\s+")).filter { it.isNotBlank() }
+    }
+    val isMultiWord = rawTokens.size > 1
+    val showInsightCard = entry.noteKey.isNotEmpty() || isMultiWord ||
+        entry.pos in setOf("idiom", "proverb", "phrase", "gloss") || entry.tags.isNotEmpty()
+    val paradigm = remember(entry.ug, entry.pos) {
+        if (isMultiWord) null else UyghurMorphology.generateParadigm(entry.ug, entry.pos)
+    }
+
+    var insightExpanded by remember(entry.id) { mutableStateOf(entry.noteKey.isNotEmpty()) }
+    var inflectionExpanded by remember(entry.id) { mutableStateOf(false) }
+    var culturalNote by remember(entry.id, localeTag) { mutableStateOf<String?>(null) }
+    var literalBreakdown by remember(entry.id, useTraditionalChinese) { mutableStateOf<List<LiteralTokenGloss>>(emptyList()) }
+    var aiExplanation by remember(entry.id, localeTag) { mutableStateOf<String?>(null) }
+    var isLoadingAi by remember(entry.id) { mutableStateOf(false) }
+    var aiError by remember(entry.id) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(entry.id, localeTag) {
+        if (entry.noteKey.isNotEmpty()) {
+            culturalNote = onLoadCulturalNote(entry.noteKey, localeTag)
+        }
+        if (isMultiWord) {
+            literalBreakdown = onBuildLiteralBreakdown(entry.ug, useTraditionalChinese)
+        }
+        aiExplanation = onGetCachedAiExplanation(entry.id, localeTag)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Detail always shows BOTH Traditional Uyghur and Latin ULY (per requirement #4)
-        Text(
-            text = stringResource(R.string.traditional_uyghur),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            Text(
-                text = entry.ug,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    textDirection = TextDirection.Rtl,
-                ),
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = stringResource(R.string.latin_uyghur),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = entry.uly,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = RoundedCornerShape(10.dp),
+        // Header + bookmark
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.pronunciation_label),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = zhHead,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${stringResource(R.string.ipa_label)}: ${entry.ipa}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "${stringResource(R.string.syllables_label)}: ${entry.syllables}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (entry.pinyin.isNotEmpty()) {
+                    Text(
+                        text = entry.pinyin,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                    contentDescription = if (isFavorite) stringResource(R.string.remove_bookmark) else stringResource(R.string.add_bookmark),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        // POS & tag badges
+        val posLabel = localizedPosLabel(entry.pos)
+        if (posLabel.isNotEmpty() || entry.tags.isNotEmpty()) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (posLabel.isNotEmpty()) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(
+                            text = posLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                entry.tags.forEach { t ->
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f)) {
+                        Text(
+                            text = t,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+        // Traditional Uyghur (or interactive hyperlinked multi-word chips!)
+        if (isMultiWord) {
+            Text(
+                text = stringResource(R.string.word_links_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (displayMode != UyghurDisplayMode.LATIN_ONLY) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        rawTokens.forEach { tok ->
+                            HyperlinkedWordChip(
+                                tokenArabic = tok,
+                                isRtl = true,
+                                onClick = { onWordTokenClick(tok) },
+                            )
+                        }
+                    }
+                }
+            }
+            if (displayMode != UyghurDisplayMode.ARABIC_ONLY) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        rawTokens.forEach { tok ->
+                            HyperlinkedWordChip(
+                                tokenArabic = tok,
+                                isRtl = false,
+                                onClick = { onWordTokenClick(tok) },
+                            )
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = stringResource(R.string.traditional_uyghur),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    text = entry.ug,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 24.sp,
+                        textDirection = TextDirection.Rtl,
+                    ),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = stringResource(R.string.latin_uyghur),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = entry.uly,
+                    style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr),
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+        }
+
+        // Pronunciation card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+        ) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = stringResource(R.string.pronunciation_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "${stringResource(R.string.ipa_label)}: ${entry.ipa}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontStyle = FontStyle.Italic,
+                )
+                Text(
+                    text = "${stringResource(R.string.syllables_label)}: ${entry.syllables}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+
+        // Definition
         Text(
             text = stringResource(R.string.definition_label),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            text = zhHead,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
+            text = zhBody,
+            style = MaterialTheme.typography.bodyMedium,
         )
-        if (entry.pinyin.isNotBlank()) {
-            Text(
-                text = entry.pinyin,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (zhBody.isNotBlank() && zhBody != zhHead) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = zhBody,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+
+        // Collapsible "Why does it mean this?" Cultural & Literal Insight Card
+        if (showInsightCard) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { insightExpanded = !insightExpanded }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MenuBook,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.cultural_note_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Icon(
+                            imageVector = if (insightExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = insightExpanded,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            culturalNote?.let { note ->
+                                Text(
+                                    text = note,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+
+                            if (literalBreakdown.isNotEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.literal_breakdown_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                literalBreakdown.forEach { tok ->
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable { onWordTokenClick(tok.tokenArabic) }
+                                            .padding(vertical = 4.dp, horizontal = 6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = if (tok.gloss.isNotBlank()) tok.gloss else "—",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = "${tok.tokenArabic} (${tok.tokenLatin})",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                        val a = tok.analysis
+                                        if (a != null && a.parts.size > 1) {
+                                            MorphemeColoredRow(
+                                                parts = a.parts,
+                                                displayMode = displayMode,
+                                                onAffixClick = onAffixClick,
+                                                compact = true,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            // AI Explanation (cached locally once generated)
+                            aiExplanation?.let { exp ->
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                ) {
+                                    Text(
+                                        text = exp,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+
+                            aiError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+
+                            if (aiExplanation == null) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        scope.launch {
+                                            isLoadingAi = true
+                                            aiError = null
+                                            val summary = literalBreakdown.joinToString("; ") {
+                                                "${it.tokenArabic}(${it.tokenLatin}): ${it.gloss}"
+                                            }
+                                            val res = onGenerateAiExplanation(entry, summary, localeTag)
+                                            res.onSuccess { aiExplanation = it }
+                                                .onFailure { aiError = it.message ?: it.javaClass.simpleName }
+                                            isLoadingAi = false
+                                        }
+                                    },
+                                    enabled = !isLoadingAi,
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
+                                    if (isLoadingAi) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.ai_explain_loading))
+                                    } else {
+                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.ai_explain_button))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        // Collapsible Color-Coded Inflection / Conjugation Table
+        if (paradigm != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.38f)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { inflectionExpanded = !inflectionExpanded }
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.inflection_table_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            if (paradigm.isIrregular) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.errorContainer,
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.inflection_irregular_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                        }
+                        Icon(
+                            imageVector = if (inflectionExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = inflectionExpanded,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.morph_tap_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            paradigm.sections.forEach { section ->
+                                Text(
+                                    text = localizedSectionTitle(section.titleKey),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                                section.forms.forEach { form ->
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = localizedFormLabel(form.labelKey),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.width(82.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            MorphemeColoredRow(
+                                                parts = form.parts,
+                                                displayMode = displayMode,
+                                                onAffixClick = onAffixClick,
+                                                compact = true,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Action chips
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             AssistChip(
-                onClick = onToggleFavorite,
-                label = {
-                    Text(if (isFavorite) stringResource(R.string.remove_bookmark) else stringResource(R.string.add_bookmark))
-                },
-                leadingIcon = {
-                    Icon(
-                        if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                },
-            )
-            AssistChip(
                 onClick = { onCopy(entry.ug) },
+                shape = RoundedCornerShape(999.dp),
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) },
                 label = { Text(stringResource(R.string.copy_arabic)) },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
             )
             AssistChip(
                 onClick = { onCopy(entry.uly) },
+                shape = RoundedCornerShape(999.dp),
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) },
                 label = { Text(stringResource(R.string.copy_latin)) },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
             )
             AssistChip(
-                onClick = { onCopy(if (entry.dir == 0) zhBody else zhHead) },
+                onClick = { onCopy(zhBody) },
+                shape = RoundedCornerShape(999.dp),
+                leadingIcon = { Icon(Icons.Outlined.ContentCopy, null, Modifier.size(16.dp)) },
                 label = { Text(stringResource(R.string.copy_meaning)) },
-                leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onSendToConverter, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            OutlinedButton(
+                onClick = onSendToConverter,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(R.string.send_to_converter))
             }
-            OutlinedButton(onClick = onSendToTranslate, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Outlined.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
+            OutlinedButton(
+                onClick = onSendToTranslate,
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Outlined.Translate, null, Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(stringResource(R.string.send_to_translate))
             }
         }
     }
+}
+
+/**
+ * Clickable word chip inside a multi-word entry. Inline-colors analyzed suffixes so
+ * morpheme structure is immediately visible before even tapping the word.
+ */
+@Composable
+private fun HyperlinkedWordChip(
+    tokenArabic: String,
+    isRtl: Boolean,
+    onClick: () -> Unit,
+) {
+    val clean = remember(tokenArabic) {
+        tokenArabic.trim().trim('،', ',', '؛', ';', '؟', '?', '.', '!', '(', ')', '«', '»', '"', '\'')
+    }
+    val analysis = remember(clean) {
+        UyghurMorphology.analyze(clean).firstOrNull { it.parts.size > 1 }
+    }
+    val stemColor = MaterialTheme.colorScheme.primary
+    val suffixColor = morphemeColor(analysis?.parts?.lastOrNull()?.role ?: MorphemeRole.CASE)
+    val bgColor = if (analysis != null) {
+        morphemeContainerColor(analysis.parts.lastOrNull()?.role ?: MorphemeRole.CASE).copy(alpha = 0.3f)
+    } else {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+    }
+
+    val text = buildAnnotatedString {
+        if (analysis != null && analysis.parts.size > 1) {
+            analysis.parts.forEach { p ->
+                val partText = if (isRtl) p.arabic else p.latin.removePrefix("-")
+                val c = if (p.role == MorphemeRole.STEM) stemColor else morphemeColor(p.role)
+                withStyle(
+                    SpanStyle(
+                        color = c,
+                        fontWeight = if (p.role == MorphemeRole.STEM) FontWeight.SemiBold else FontWeight.Bold,
+                    )
+                ) {
+                    append(partText)
+                }
+            }
+        } else {
+            val disp = if (isRtl) tokenArabic else UyghurScriptConverter.arabicToLatin(tokenArabic)
+            withStyle(SpanStyle(color = stemColor, fontWeight = FontWeight.SemiBold)) {
+                append(disp)
+            }
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = bgColor,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .border(
+                width = 1.dp,
+                color = (if (analysis != null) suffixColor else stemColor).copy(alpha = 0.35f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .clickable(onClick = onClick),
+    ) {
+        Text(
+            text = text,
+            fontSize = if (isRtl) 20.sp else 15.sp,
+            style = MaterialTheme.typography.titleMedium.copy(
+                textDirection = if (isRtl) TextDirection.Rtl else TextDirection.Ltr,
+            ),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+        )
+    }
+}
+
+@Composable
+private fun localizedPosLabel(pos: String): String = when (pos) {
+    "noun" -> stringResource(R.string.pos_noun)
+    "verb" -> stringResource(R.string.pos_verb)
+    "pronoun" -> stringResource(R.string.pos_pronoun)
+    "particle" -> stringResource(R.string.pos_particle)
+    "interjection" -> stringResource(R.string.pos_interjection)
+    "idiom" -> stringResource(R.string.pos_idiom)
+    "proverb" -> stringResource(R.string.pos_proverb)
+    "phrase" -> stringResource(R.string.pos_phrase)
+    "gloss" -> stringResource(R.string.pos_gloss)
+    else -> ""
+}
+
+@Composable
+private fun localizedSectionTitle(key: String): String = when (key) {
+    "cases" -> stringResource(R.string.section_cases)
+    "plural" -> stringResource(R.string.section_plural)
+    "possessive" -> stringResource(R.string.section_possessive)
+    "verb_present" -> stringResource(R.string.section_verb_present)
+    "verb_past" -> stringResource(R.string.section_verb_past)
+    "verb_other" -> stringResource(R.string.section_verb_other)
+    else -> key
+}
+
+@Composable
+private fun localizedFormLabel(key: String): String = when (key) {
+    "nom" -> stringResource(R.string.form_nom)
+    "gen" -> stringResource(R.string.form_gen)
+    "acc" -> stringResource(R.string.form_acc)
+    "dat" -> stringResource(R.string.form_dat)
+    "loc" -> stringResource(R.string.form_loc)
+    "abl" -> stringResource(R.string.form_abl)
+    "plural" -> stringResource(R.string.form_plural)
+    "pl_gen" -> stringResource(R.string.form_pl_gen)
+    "pl_loc" -> stringResource(R.string.form_pl_loc)
+    "poss_1sg" -> stringResource(R.string.form_poss_1sg)
+    "poss_2sg" -> stringResource(R.string.form_poss_2sg)
+    "poss_3" -> stringResource(R.string.form_poss_3)
+    "poss_1pl" -> stringResource(R.string.form_poss_1pl)
+    "v_pres_1sg" -> stringResource(R.string.form_v_pres_1sg)
+    "v_pres_2sg" -> stringResource(R.string.form_v_pres_2sg)
+    "v_pres_3" -> stringResource(R.string.form_v_pres_3)
+    "v_pres_1pl" -> stringResource(R.string.form_v_pres_1pl)
+    "v_past_1sg" -> stringResource(R.string.form_v_past_1sg)
+    "v_past_2sg" -> stringResource(R.string.form_v_past_2sg)
+    "v_past_3" -> stringResource(R.string.form_v_past_3)
+    "v_past_1pl" -> stringResource(R.string.form_v_past_1pl)
+    "v_cont_1sg" -> stringResource(R.string.form_v_cont_1sg)
+    "v_neg_1sg" -> stringResource(R.string.form_v_neg_1sg)
+    "v_neg_past" -> stringResource(R.string.form_v_neg_past)
+    "v_part" -> stringResource(R.string.form_v_part)
+    "v_vn" -> stringResource(R.string.form_v_vn)
+    else -> key
 }

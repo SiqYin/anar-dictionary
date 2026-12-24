@@ -17,57 +17,57 @@
   </a>
 </p>
 
-一款基于开源词库构建的 **Android 离线维汉 / 汉维双向词典、传统/拉丁维文互转与 Index-Translate 翻译应用**。采用 Kotlin + Jetpack Compose + Material 3 开发，无需登录、核心词典与文字转换完全离线可用。
+一款基于开源词库构建的 **Android 离线维汉 / 汉维双向词典、传统/拉丁维文互转与 Index-Translate 翻译应用**。采用 Kotlin + Jetpack Compose + Material You (Material 3) 开发，无需登录，核心词典、形态分析、变位表与文字转换完全离线可用。
+
+---
+
+## v1.1.0 更新亮点
+
+- **修复传统维文（RTL）界面遮挡与裁切问题**：翻译页改为全宽堆叠卡片 + 居中旋转交换按钮，全面优化 RTL/BiDi 布局，不再出现标签裁切或错位。
+- **新增日语（日本語）与拉丁维文（Uyghurche / ULY）界面**：现已完整支持 **6 种界面语言**（简体中文、繁體中文、English、日本語、ئۇيغۇرچە、Uyghurche ULY）及跟随系统。
+- **维吾尔语黏着形态分析与彩色词形变化表**：
+  - 查询带格位、复数、从属人称、时态等尾缀的变体词（如 `ئاناسىرنىڭ`、`مەكتەپلىرىمىزدە`、`ئالمىلار`、`بېرىمەن`、`ماڭا`、`سۈيى`）可自动还原并命中词根词条。
+  - 单词详情内提供可折叠的 **词形变化表**（遵循元音和谐、清浊同化、`غ→قا`/`گ→كە`、多音节尾元音高化 `ا/ە→ى`、单音节元音交替及不规则代词/动词表；虚词与短语不强行生成机械变位）。
+  - 词根与不同语法尾缀以不同颜色区分，**点击任意尾缀**即弹出对应界面语言的语法解释。
+- **全库审计优化 + 多词词条超链接 + 文化解析**：
+  - 结合权威正字法词典 `gheyret/imlalughet` 对全库 713,627 条词条标注词性与古语标签，优化核心义项排序（如查「水」优先显示 `سۇ`）。
+  - 多词词条内部每个词均支持点击弹出 **小词窗**，查看其词根、彩色尾缀拆解与独立释义（如点击 `بەش ئاناسىرنىڭ بىرى` 中的 `ئاناسىرنىڭ`）。
+  - 内置可折叠的 **「为什么可以这么理解」** 卡片，整合 6 语文化/典故注释、逐词字面拆解，并支持按需调用 Index-Translate 生成并本地缓存深度解析。
+- **Material You 灵动交互**：支持 Android 12+ 动态取色、弹簧气泡滑块切换器、平滑页面滑动渐变过渡与旋转交换按钮。
+- **应用内自动检测更新**：启动时静默检测最新 Release，弹窗支持「立即更新」（跳转 GitHub Releases 最新版）与「暂不更新」（当前版本永不再弹，有更新版本时重新提醒）；设置页最底部保留「检查更新」按钮。使用与 `v1.0.0` 一致的签名密钥，支持无缝覆盖升级。
 
 ---
 
 ## 核心特性
 
-1. **离线双向维汉 / 汉维词典**
-   - 数据源自 [@gheyret](https://github.com/gheyret) 开源的 `Uyghur-ChineseDictionary` 与 `Chinese-UyghurDictionary`，打包为本地 SQLite 压缩库，首次启动自动解压至设备。
-   - **中文查询自动兼容简体与繁体**：内置 OpenCC 简繁词表，输入简体或繁体中文均自动识别并命中同一词条，无需手动转换。
-   - **维吾尔语全兼容显示与发音指示**：支持传统维文（阿拉伯字母）与拉丁维文（ULY）检索，查到的每个维语词条均同时提供传统维文、拉丁维文、国际音标（IPA）与音节划分。
-   - 支持本地收藏夹与搜索历史（独立用户库存储，升级词库不丢失）。
-
-2. **四语界面与系统语言自动识别**
-   - 完整支持 **简体中文、繁體中文、English、ئۇيغۇرچە（RTL）** 四种界面语言。
-   - 默认自动读取系统语言（`zh-Hant` / `TW` / `HK` / `MO` → 繁体中文；其余 `zh` → 简体中文；`ug` → 维吾尔语；其他 → 英语），也可在设置页手动切换。
-
-3. **三大核心界面 + 设置页**
-   - **词典界面**：实时检索、自动识别输入文字类型、收藏夹与搜索历史、词条详情弹窗（同时展示传统维文/拉丁维文/音标/音节，支持一键复制或发送至转换/翻译页）。
-   - **转换界面**：自动识别输入文字，**拉丁维文（ULY）⇄ 传统维文（阿拉伯字母）** 实时双向互转，附带 `é / ö / ü / ’` 快捷输入键与 IPA 预览。
-   - **翻译界面**：内嵌开源翻译项目 [bilibili/Index-Translate](https://github.com/bilibili/Index-Translate)，支持切换默认免费公共 API 或自托管端点/模型（`35B-A3B` / `9B` / `2B`）。
-     - **语言选择约束**：界面分为“输入语言”和“输出语言”两栏，**至少有一个必须是维吾尔语**（另一栏切换为非维语时自动约束保持）。
-     - **输入语言**：英语 / 中文（简繁通用，直接输入即可） / 维吾尔语（可选传统维文或拉丁维文）。
-     - **输出语言**：英语 / 中文（可额外选择 **简体中文** 或 **繁体中文**） / 维吾尔语（可选传统维文或拉丁维文，结果支持无重请求即时切换）。
-   - **设置界面**：
-     - **维吾尔语词汇显示方式**：纯拉丁维文 / 纯传统维文 / **传统维文与拉丁维文对照（默认）**。
-     - 界面语言、发音指示开关、深色/浅色/跟随系统主题、Index-Translate 服务地址/模型/API Key 配置。
+1. **离线双向维汉 / 汉维词典（713,627 词条）**
+   - 数据源自 [@gheyret](https://github.com/gheyret) 开源的 `Uyghur-ChineseDictionary`、`Chinese-UyghurDictionary` 与 `imlalughet`。
+   - 内置 OpenCC 简繁转换词表，输入简体或繁体中文自动识别。
+   - 支持传统维文（阿拉伯字母）、拉丁维文（ULY）及黏着变体词检索，同时输出双文字、IPA 国际音标与音节划分。
+2. **传统 ⇄ 拉丁维文实时互转**
+   - 自动识别输入文字，实时双向转换，附带 `é / ö / ü / ’` 快捷按键与 IPA 预览。
+3. **Index-Translate 在线翻译**
+   - 严格保持「输入语言与输出语言中至少有一个必须是维吾尔语」约束。
+   - 支持英语、中文（输入简繁通用，输出可选简/繁）、维吾尔语（传统/拉丁可选），支持公共接口或自托管端点（`35B-A3B` / `9B` / `2B`）。
 
 ---
 
 ## 构建与运行
 
-### 1. 生成离线词库与 OpenCC 资源
+### 1. 生成离线词库 v2 与 OpenCC 资源
 
 ```bash
 pip install opencc-python-reimplemented
 python scripts/build_dict_db.py
 ```
 
-脚本会自动从 GitHub 下载开源词库到 `scripts/.cache/`，清洗并构建 `app/src/main/assets/anar_dict.db.gz`，同时拷贝 OpenCC 简繁转换词表到 `app/src/main/assets/opencc/`。
-
 ### 2. 编译与单元测试
 
 需要 **JDK 17** 与 **Android SDK 35**：
 
 ```bash
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleRelease
 ```
-
-产物位于：`app/build/outputs/apk/debug/app-debug.apk`。
-
-也可以直接前往本仓库的 **GitHub Actions** 页面下载自动构建的 `anar-dictionary-debug` APK Artifact。
 
 ---
 
@@ -75,6 +75,7 @@ python scripts/build_dict_db.py
 
 - 本项目应用代码采用 **MIT License** 开源（见 [LICENSE](LICENSE)）。
 - 维汉 / 汉维词库数据：[gheyret/Uyghur-ChineseDictionary](https://github.com/gheyret/Uyghur-ChineseDictionary)、[gheyret/Chinese-UyghurDictionary](https://github.com/gheyret/Chinese-UyghurDictionary)
-- 维吾尔文转换规则参考：[gheyret/uls](https://github.com/gheyret/uls) (`uls_js/js/uls.js`)
+- 词性与正字法参考：[gheyret/imlalughet](https://github.com/gheyret/imlalughet)
+- 维吾尔文转换规则参考：[gheyret/uls](https://github.com/gheyret/uls)
 - 中文简繁转换词表：[OpenCC](https://github.com/BYVoid/OpenCC) (Apache-2.0)
 - 翻译接口集成：[bilibili/Index-Translate](https://github.com/bilibili/Index-Translate)

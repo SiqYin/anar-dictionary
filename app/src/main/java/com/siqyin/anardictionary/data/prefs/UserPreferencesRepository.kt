@@ -26,7 +26,9 @@ enum class AppLanguage(val tag: String) {
     ZH_HANS("zh-Hans"),
     ZH_HANT("zh-Hant"),
     EN("en"),
-    UG("ug");
+    JA("ja"),
+    UG("ug"),
+    UG_LATN("ug-Latn");
 
     companion object {
         fun fromTag(tag: String?): AppLanguage =
@@ -50,6 +52,8 @@ data class UserPreferences(
     val appLanguage: AppLanguage = AppLanguage.SYSTEM,
     val showPronunciation: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val useDynamicColor: Boolean = true,
+    val skippedUpdateVersion: String = "",
     val translateApiBaseUrl: String = DEFAULT_INDEX_TRANSLATE_BASE,
     val translateModel: String = DEFAULT_INDEX_TRANSLATE_MODEL,
     val translateApiKey: String = "",
@@ -74,6 +78,8 @@ class UserPreferencesRepository(private val context: Context) {
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SHOW_PRONUNCIATION = booleanPreferencesKey("show_pronunciation")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val SKIPPED_UPDATE = stringPreferencesKey("skipped_update_version")
         val TRANSLATE_API_BASE = stringPreferencesKey("translate_api_base")
         val TRANSLATE_MODEL = stringPreferencesKey("translate_model")
         val TRANSLATE_API_KEY = stringPreferencesKey("translate_api_key")
@@ -85,6 +91,8 @@ class UserPreferencesRepository(private val context: Context) {
             appLanguage = AppLanguage.fromTag(prefs[Keys.APP_LANGUAGE]),
             showPronunciation = prefs[Keys.SHOW_PRONUNCIATION] ?: true,
             themeMode = ThemeMode.fromCode(prefs[Keys.THEME_MODE]),
+            useDynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: true,
+            skippedUpdateVersion = prefs[Keys.SKIPPED_UPDATE].orEmpty(),
             translateApiBaseUrl = prefs[Keys.TRANSLATE_API_BASE]
                 ?.takeIf { it.isNotBlank() }
                 ?: UserPreferences.DEFAULT_INDEX_TRANSLATE_BASE,
@@ -109,6 +117,14 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.userDataStore.edit { it[Keys.THEME_MODE] = mode.code }
+    }
+
+    suspend fun setUseDynamicColor(enabled: Boolean) {
+        context.userDataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setSkippedUpdateVersion(versionTag: String) {
+        context.userDataStore.edit { it[Keys.SKIPPED_UPDATE] = versionTag.trim() }
     }
 
     suspend fun setTranslateConfig(apiBase: String, model: String, apiKey: String) {

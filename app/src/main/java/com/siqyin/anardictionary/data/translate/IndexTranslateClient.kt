@@ -187,4 +187,69 @@ class IndexTranslateClient(
         val noThink = text.replace(Regex("<think>[\\s\\S]*?</think>"), "")
         return if (noThink.contains("</think>")) noThink.substringAfterLast("</think>") else noThink
     }
+
+    suspend fun explainCulturalEntry(
+        ug: String,
+        uly: String,
+        zh: String,
+        body: String,
+        literalBreakdown: String,
+        uiLocaleTag: String,
+        apiBaseUrl: String,
+        model: String,
+        apiKey: String = "",
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val langName = when (uiLocaleTag) {
+            "zh-Hant" -> "繁體中文"
+            "en" -> "English"
+            "ja" -> "日本語"
+            "ug" -> "ئۇيغۇرچە (ئەنئەنىۋى يېزىق)"
+            "ug-Latn" -> "Uyghurche (Latin / ULY)"
+            else -> "简体中文"
+        }
+        val prompt = buildString {
+            appendLine("请用${langName}简洁、准确地解释以下维汉词典词条「为什么可以这样理解」（包含词根与黏着尾缀语法、字面构成、以及比喻/典故/文化/历史背景）。不超过200字。")
+            appendLine("维吾尔语：$ug ($uly)")
+            appendLine("中文词头：$zh")
+            if (body.isNotBlank()) appendLine("释义：${body.take(240)}")
+            if (literalBreakdown.isNotBlank()) appendLine("逐词构成：$literalBreakdown")
+        }
+
+        val reqBody = ChatCompletionRequest(
+            model = model,
+            messages = listOf(ChatMessage(role = "user", content = prompt)),
+            temperature = 0.2,
+            chatTemplateKwargs = ChatTemplateKwargs(enableThinking = false),
+        )
+        val endpoint = apiBaseUrl.trimEnd('/') + "/chat/completions"
+        val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+        val requestBuilder = Request.Builder()
+            .url(endpoint)
+            .header("Content-Type", "application/json")
+            .header("User-Agent", "Index-Translate-Client/1.0")
+            .post(json.encodeToString(ChatCompletionRequest.serializer(), reqBody).toRequestBody(jsonMediaType))
+        if (apiKey.isNotBlank()) {
+            requestBuilder.header("Authorization", "Bearer $apiKey")
+        }
+
+        try {
+            client.newCall(requestBuilder.build()).execute().use { resp ->
+                val bodyStr = resp.body?.string().orEmpty()
+                if (!resp.isSuccessful) {
+                    return@withContext Result.failure(
+                        IOException("HTTP ${resp.code}: ${bodyStr.take(240)}")
+                    )
+                }
+                val parsed = json.decodeFromString(ChatCompletionResponse.serializer(), bodyStr)
+                val rawOut = parsed.choices.firstOrNull()?.message?.content.orEmpty()
+                val cleaned = stripThinkTags(rawOut).trim()
+                if (cleaned.isEmpty()) {
+                    return@withContext Result.failure(IOException("Empty explanation response"))
+                }
+                Result.success(cleaned)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

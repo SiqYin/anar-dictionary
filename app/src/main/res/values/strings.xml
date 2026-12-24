@@ -1,21 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Anar Uyghur-Chinese Dictionary</string>
-
-    <!-- Bottom navigation & top bar -->
     <string name="nav_dictionary">Dictionary</string>
     <string name="nav_converter">Convert</string>
     <string name="nav_translate">Translate</string>
     <string name="settings_title">Settings</string>
 
-    <!-- Dictionary screen -->
-    <string name="search_hint">Search Uyghur (Arabic / ULY) or Chinese (S / T)…</string>
+    <string name="search_hint">Search Uyghur (Arabic / ULY / inflected) or Chinese (S / T)…</string>
     <string name="clear">Clear</string>
     <string name="bookmarks">Bookmarks</string>
     <string name="history">Recent Searches</string>
     <string name="clear_history">Clear</string>
     <string name="no_results">No matching entries found.</string>
-    <string name="empty_state_prompt">Enter Uyghur (Arabic or Latin ULY) or Chinese (Simplified or Traditional — auto-detected).</string>
+    <string name="empty_state_prompt">Enter Uyghur (Arabic, ULY, or inflected forms with suffixes) or Chinese (Simplified or Traditional — auto-detected).</string>
     <string name="empty_favorites">No bookmarked words yet.</string>
     <string name="db_extracting">Preparing offline dictionary (%1$d%%)…</string>
     <string name="db_ready_count">%1$s offline entries ready</string>
@@ -38,6 +35,60 @@
     <string name="send_to_translate">Translate</string>
     <string name="add_bookmark">Bookmark</string>
     <string name="remove_bookmark">Saved</string>
+
+    <!-- Morphology & Multi-word Hyperlinks & Cultural Notes -->
+    <string name="morph_banner_title">Inflected Form Detected → Stem Lookup</string>
+    <string name="morph_tap_hint">Tap any colored suffix for grammar notes</string>
+    <string name="inflection_table_title">Inflection &amp; Suffix Table</string>
+    <string name="inflection_irregular_badge">Irregular</string>
+    <string name="section_cases">Cases</string>
+    <string name="section_plural">Plural &amp; Cases</string>
+    <string name="section_possessive">Possessive</string>
+    <string name="section_verb_present">Present-Future</string>
+    <string name="section_verb_past">Definite Past</string>
+    <string name="section_verb_other">Other Forms</string>
+    <string name="form_nom">Nom.</string>
+    <string name="form_gen">Gen. (-ning)</string>
+    <string name="form_acc">Acc. (-ni)</string>
+    <string name="form_dat">Dat. (to)</string>
+    <string name="form_loc">Loc. (in/at)</string>
+    <string name="form_abl">Abl. (from)</string>
+    <string name="form_plural">Plural</string>
+    <string name="form_pl_gen">Pl. + Gen.</string>
+    <string name="form_pl_loc">Pl. + Loc.</string>
+    <string name="form_poss_1sg">My</string>
+    <string name="form_poss_2sg">Your (sg.)</string>
+    <string name="form_poss_3">His/Her/Its</string>
+    <string name="form_poss_1pl">Our</string>
+    <string name="form_v_pres_1sg">I do</string>
+    <string name="form_v_pres_2sg">You do</string>
+    <string name="form_v_pres_3">He/She does</string>
+    <string name="form_v_pres_1pl">We do</string>
+    <string name="form_v_past_1sg">I did</string>
+    <string name="form_v_past_2sg">You did</string>
+    <string name="form_v_past_3">He/She did</string>
+    <string name="form_v_past_1pl">We did</string>
+    <string name="form_v_cont_1sg">I am doing</string>
+    <string name="form_v_neg_1sg">I do not</string>
+    <string name="form_v_neg_past">I did not</string>
+    <string name="form_v_part">Past Participle</string>
+    <string name="form_v_vn">Verbal Noun</string>
+    <string name="word_links_hint">Tap any word below to inspect its root, suffixes, and meaning</string>
+    <string name="cultural_note_title">Why does it mean this? (Cultural &amp; Literal Notes)</string>
+    <string name="literal_breakdown_title">Word-by-word Breakdown</string>
+    <string name="ai_explain_button">Deep AI Explanation</string>
+    <string name="ai_explain_loading">Generating explanation…</string>
+    <string name="lookup_full_entry">Open full entry</string>
+    <string name="pos_noun">Noun</string>
+    <string name="pos_verb">Verb</string>
+    <string name="pos_pronoun">Pronoun</string>
+    <string name="pos_particle">Particle</string>
+    <string name="pos_interjection">Interj.</string>
+    <string name="pos_idiom">Idiom</string>
+    <string name="pos_proverb">Proverb</string>
+    <string name="pos_phrase">Phrase</string>
+    <string name="pos_gloss">Gloss</string>
+    <string name="close">Close</string>
 
     <!-- Converter screen -->
     <string name="converter_subtitle">Auto-detects Traditional Uyghur ↔ Latin ULY</string>
@@ -70,6 +121,15 @@
     <string name="translate_error_prefix">Translation failed: %1$s</string>
     <string name="translate_network_hint">Requires internet access or a self-hosted Index-Translate endpoint.</string>
 
+    <!-- Update dialog & button -->
+    <string name="update_available_title">New Version Available</string>
+    <string name="update_now">Update Now</string>
+    <string name="update_skip">Not Now</string>
+    <string name="check_update">Check for Updates</string>
+    <string name="checking_update">Checking…</string>
+    <string name="up_to_date">You are already on the latest version (%1$s).</string>
+    <string name="update_check_failed">Update check failed: %1$s</string>
+
     <!-- Settings screen -->
     <string name="settings_uyghur_display">Uyghur Display Mode</string>
     <string name="display_both">Traditional &amp; Latin (Default)</string>
@@ -80,8 +140,11 @@
     <string name="app_lang_zh_hans">简体中文</string>
     <string name="app_lang_zh_hant">繁體中文</string>
     <string name="app_lang_en">English</string>
-    <string name="app_lang_ug">ئۇيغۇرچە</string>
+    <string name="app_lang_ja">日本語</string>
+    <string name="app_lang_ug">ئۇيغۇرچە (ئەنئەنىۋى)</string>
+    <string name="app_lang_ug_latn">Uyghurche (Latin / ULY)</string>
     <string name="settings_pronunciation">Show Pronunciation Guide (IPA / Syllables)</string>
+    <string name="settings_dynamic_color">Material You Dynamic Colors (Android 12+)</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
@@ -94,5 +157,5 @@
     <string name="saved">Saved</string>
     <string name="settings_about_section">About &amp; Open-Source Credits</string>
     <string name="settings_db_stats">Offline dictionary: %1$s entries</string>
-    <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate.</string>
+    <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Orthography &amp; POS: gheyret/imlalughet. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate.</string>
 </resources>

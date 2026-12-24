@@ -12,6 +12,7 @@ captures/
 *.aab
 *.keystore
 *.jks
+keystore.properties
 
 # Python cache, raw dictionary downloads & generated DB archive (built locally and in CI)
 scripts/.cache/

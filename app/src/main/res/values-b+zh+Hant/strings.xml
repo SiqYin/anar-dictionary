@@ -1,27 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">阿那禮維漢詞典</string>
-
-    <!-- Bottom navigation & top bar -->
     <string name="nav_dictionary">詞典</string>
     <string name="nav_converter">轉換</string>
     <string name="nav_translate">翻譯</string>
     <string name="settings_title">設定</string>
 
-    <!-- Dictionary screen -->
-    <string name="search_hint">輸入維吾爾語（傳統/拉丁）或中文（簡繁皆可）…</string>
+    <string name="search_hint">輸入維語（傳統/拉丁/帶尾綴變體）或中文（簡繁皆可）…</string>
     <string name="clear">清空</string>
     <string name="bookmarks">收藏</string>
     <string name="history">搜尋紀錄</string>
     <string name="clear_history">清空</string>
     <string name="no_results">找不到相符詞條。</string>
-    <string name="empty_state_prompt">支援輸入傳統維文、拉丁維文（ULY）、簡體或繁體中文（系統自動識別簡繁，無需手動轉換）。</string>
+    <string name="empty_state_prompt">支援輸入傳統維文、拉丁維文（ULY）、帶黏著尾綴的變格／變位形式，或簡體／繁體中文（自動識別簡繁）。</string>
     <string name="empty_favorites">尚無收藏詞條。</string>
     <string name="db_extracting">正在準備離線詞庫（%1$d%%）…</string>
     <string name="db_ready_count">已就緒：%1$s 筆離線詞條</string>
     <string name="dir_uy_zh">維 → 漢</string>
     <string name="dir_zh_uy">漢 → 維</string>
-    <string name="script_chinese">中文（自動識別簡繁）</string>
+    <string name="script_chinese">中文（自動簡繁）</string>
     <string name="script_uy_arabic">傳統維文</string>
     <string name="script_uy_latin">拉丁維文（ULY）</string>
     <string name="pronunciation_label">發音指示</string>
@@ -39,7 +36,59 @@
     <string name="add_bookmark">收藏</string>
     <string name="remove_bookmark">已收藏</string>
 
-    <!-- Converter screen -->
+    <string name="morph_banner_title">已識別變體詞 → 自動追溯詞根</string>
+    <string name="morph_tap_hint">點擊彩色尾綴檢視語法解釋</string>
+    <string name="inflection_table_title">變位表／格位變體表</string>
+    <string name="inflection_irregular_badge">不規則</string>
+    <string name="section_cases">格位變化</string>
+    <string name="section_plural">複數與複數變格</string>
+    <string name="section_possessive">人稱領屬</string>
+    <string name="section_verb_present">現在—將來時</string>
+    <string name="section_verb_past">確信過去時</string>
+    <string name="section_verb_other">其他常用變體</string>
+    <string name="form_nom">主格</string>
+    <string name="form_gen">屬格（…的）</string>
+    <string name="form_acc">賓格（把…）</string>
+    <string name="form_dat">與格（向／到）</string>
+    <string name="form_loc">位格（在…）</string>
+    <string name="form_abl">從格（從…）</string>
+    <string name="form_plural">複數</string>
+    <string name="form_pl_gen">複數屬格</string>
+    <string name="form_pl_loc">複數位格</string>
+    <string name="form_poss_1sg">我的</string>
+    <string name="form_poss_2sg">你的</string>
+    <string name="form_poss_3">他／她／它的</string>
+    <string name="form_poss_1pl">我們的</string>
+    <string name="form_v_pres_1sg">我（現在／將來）</string>
+    <string name="form_v_pres_2sg">你（現在／將來）</string>
+    <string name="form_v_pres_3">他／她（現在／將來）</string>
+    <string name="form_v_pres_1pl">我們（現在／將來）</string>
+    <string name="form_v_past_1sg">我（過去）</string>
+    <string name="form_v_past_2sg">你（過去）</string>
+    <string name="form_v_past_3">他／她（過去）</string>
+    <string name="form_v_past_1pl">我們（過去）</string>
+    <string name="form_v_cont_1sg">我正在…</string>
+    <string name="form_v_neg_1sg">我不…</string>
+    <string name="form_v_neg_past">我沒有…</string>
+    <string name="form_v_part">過去分詞</string>
+    <string name="form_v_vn">動名詞</string>
+    <string name="word_links_hint">點擊詞條中任意單字，展開詞根、尾綴與釋義小窗</string>
+    <string name="cultural_note_title">為什麼可以這麼理解（文化與字面解析）</string>
+    <string name="literal_breakdown_title">逐詞字面拆解</string>
+    <string name="ai_explain_button">AI 深度文化解析</string>
+    <string name="ai_explain_loading">正在產生解析…</string>
+    <string name="lookup_full_entry">檢視完整詞條</string>
+    <string name="pos_noun">名詞</string>
+    <string name="pos_verb">動詞</string>
+    <string name="pos_pronoun">代詞</string>
+    <string name="pos_particle">助詞</string>
+    <string name="pos_interjection">感嘆詞</string>
+    <string name="pos_idiom">成語</string>
+    <string name="pos_proverb">諺語／俗語</string>
+    <string name="pos_phrase">短語</string>
+    <string name="pos_gloss">釋義</string>
+    <string name="close">關閉</string>
+
     <string name="converter_subtitle">自動識別傳統維文 ↔ 拉丁維文（ULY）</string>
     <string name="converter_input_hint">請輸入或貼上傳統維文或拉丁維文（ULY）…</string>
     <string name="converter_dir_ar_to_la">傳統維文 → 拉丁維文（ULY）</string>
@@ -50,7 +99,6 @@
     <string name="swap">互換</string>
     <string name="converter_empty_output">輸入內容後將即時自動轉換。</string>
 
-    <!-- Translate screen -->
     <string name="translate_subtitle">內嵌開源翻譯專案 Index-Translate</string>
     <string name="input_language">輸入語言</string>
     <string name="output_language">輸出語言</string>
@@ -70,7 +118,14 @@
     <string name="translate_error_prefix">翻譯失敗：%1$s</string>
     <string name="translate_network_hint">需要網路連線或設定自架的 Index-Translate 服務網址。</string>
 
-    <!-- Settings screen -->
+    <string name="update_available_title">發現新版本</string>
+    <string name="update_now">立即更新</string>
+    <string name="update_skip">暫不更新</string>
+    <string name="check_update">檢查更新</string>
+    <string name="checking_update">正在檢查更新…</string>
+    <string name="up_to_date">目前已是最新版本（%1$s）。</string>
+    <string name="update_check_failed">檢查更新失敗：%1$s</string>
+
     <string name="settings_uyghur_display">維吾爾語詞彙顯示方式</string>
     <string name="display_both">傳統維文與拉丁維文對照（預設）</string>
     <string name="display_arabic_only">純傳統維文</string>
@@ -80,8 +135,11 @@
     <string name="app_lang_zh_hans">简体中文</string>
     <string name="app_lang_zh_hant">繁體中文</string>
     <string name="app_lang_en">English</string>
-    <string name="app_lang_ug">ئۇيغۇرچە</string>
-    <string name="settings_pronunciation">顯示發音指示（音標 / 音節）</string>
+    <string name="app_lang_ja">日本語</string>
+    <string name="app_lang_ug">ئۇيغۇرچە (ئەنئەنىۋى)</string>
+    <string name="app_lang_ug_latn">Uyghurche (Latin / ULY)</string>
+    <string name="settings_pronunciation">顯示發音指示（音標／音節）</string>
+    <string name="settings_dynamic_color">Material You 動態取色（Android 12+）</string>
     <string name="settings_theme">外觀主題</string>
     <string name="theme_system">跟隨系統</string>
     <string name="theme_light">淺色</string>
@@ -94,5 +152,5 @@
     <string name="saved">已儲存</string>
     <string name="settings_about_section">關於與開源致謝</string>
     <string name="settings_db_stats">離線詞庫：%1$s 筆詞條</string>
-    <string name="settings_credits">詞典資料：gheyret/Uyghur-ChineseDictionary 與 gheyret/Chinese-UyghurDictionary。文字轉換規則：gheyret/uls。簡繁轉換：OpenCC。線上翻譯：bilibili/Index-Translate。</string>
+    <string name="settings_credits">詞典資料：gheyret/Uyghur-ChineseDictionary 與 gheyret/Chinese-UyghurDictionary。正字法詞性：gheyret/imlalughet。文字轉換規則：gheyret/uls。簡繁轉換：OpenCC。線上翻譯：bilibili/Index-Translate。</string>
 </resources>

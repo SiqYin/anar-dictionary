@@ -1,9 +1,18 @@
 package com.siqyin.anardictionary
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +58,10 @@ import com.siqyin.anardictionary.data.translate.InputLang
 import com.siqyin.anardictionary.data.translate.OutputLang
 import com.siqyin.anardictionary.data.translate.TranslateLanguageState
 import com.siqyin.anardictionary.data.translate.TranslationResult
+import com.siqyin.anardictionary.data.update.SemVerComparator
+import com.siqyin.anardictionary.data.update.UpdateInfo
 import com.siqyin.anardictionary.ui.LocaleHelper
+import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
 import com.siqyin.anardictionary.ui.screens.DictionaryScreen
 import com.siqyin.anardictionary.ui.screens.SettingsScreen
@@ -57,6 +69,7 @@ import com.siqyin.anardictionary.ui.screens.TranslateScreen
 import com.siqyin.anardictionary.ui.theme.AnarDictionaryTheme
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -84,11 +97,15 @@ class MainActivity : ComponentActivity() {
                 LocalContext provides localizedContext,
                 LocalLayoutDirection provides layoutDirection,
             ) {
-                AnarDictionaryTheme(darkTheme = darkTheme) {
+                AnarDictionaryTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = prefs.useDynamicColor,
+                ) {
                     AnarRootApp(
                         app = app,
                         prefs = prefs,
                         useTraditionalChinese = resolvedLocale.isTraditionalChinese,
+                        localeTag = resolvedLocale.tag,
                     )
                 }
             }
@@ -102,13 +119,19 @@ private fun AnarRootApp(
     app: AnarApplication,
     prefs: UserPreferences,
     useTraditionalChinese: Boolean,
+    localeTag: String,
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     // 3 primary screens: 0 = Dictionary, 1 = Converter, 2 = Translate
     var currentTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+
+    // Update checker state
+    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
 
     // Dictionary state
     val dbInitState by app.dictionaryRepository.dbInitState.collectAsState()
@@ -132,13 +155,22 @@ private fun AnarRootApp(
     var translateResult by remember { mutableStateOf<TranslationResult?>(null) }
     var translateError by remember { mutableStateOf<String?>(null) }
 
-    // Initialize DB, favorites, and search history on startup
+    // Initialize DB, favorites, search history, and silent startup update check
     LaunchedEffect(Unit) {
         scope.launch {
             runCatching { app.dictionaryRepository.initialize() }
             favoriteIds = app.dictionaryRepository.getFavoriteIds()
             favorites = app.dictionaryRepository.getFavorites()
             history = app.dictionaryRepository.getHistory()
+        }
+        scope.launch {
+            val savedPrefs = runCatching { app.preferencesRepository.preferences.first() }.getOrNull()
+                ?: return@launch
+            val result = app.appUpdateChecker.checkLatest(BuildConfig.VERSION_NAME)
+            val info = result.getOrNull() ?: return@launch
+            if (SemVerComparator.shouldPrompt(info.tagName, BuildConfig.VERSION_NAME, savedPrefs.skippedUpdateVersion)) {
+                pendingUpdate = info
+            }
         }
     }
 
@@ -166,189 +198,296 @@ private fun AnarRootApp(
         }
     }
 
-    if (showSettings) {
-        SettingsScreen(
-            prefs = prefs,
-            totalDbEntries = (dbInitState as? DbInitState.Ready)?.totalEntries ?: 0,
-            onBack = { showSettings = false },
-            onSetUyghurDisplayMode = { mode ->
-                scope.launch { app.preferencesRepository.setUyghurDisplayMode(mode) }
-            },
-            onSetAppLanguage = { lang ->
-                scope.launch { app.preferencesRepository.setAppLanguage(lang) }
-            },
-            onSetShowPronunciation = { show ->
-                scope.launch { app.preferencesRepository.setShowPronunciation(show) }
-            },
-            onSetThemeMode = { mode ->
-                scope.launch { app.preferencesRepository.setThemeMode(mode) }
-            },
-            onSaveTranslateConfig = { base, model, key ->
-                scope.launch { app.preferencesRepository.setTranslateConfig(base, model, key) }
-            },
-            onNotify = ::showToast,
-        )
-        return
+    val upToDateMsg = stringResource(R.string.up_to_date, "v${BuildConfig.VERSION_NAME}")
+
+    fun openReleaseUrl(url: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        fontWeight = FontWeight.Bold,
+    AnimatedContent(
+        targetState = showSettings,
+        transitionSpec = {
+            if (targetState) {
+                (slideInHorizontally(tween(260)) { it / 3 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(tween(220)) { -it / 4 } + fadeOut(tween(180)))
+            } else {
+                (slideInHorizontally(tween(260)) { -it / 4 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(tween(220)) { it / 3 } + fadeOut(tween(180)))
+            }
+        },
+        label = "settings_transition",
+    ) { isSettingsOpen ->
+        if (isSettingsOpen) {
+            SettingsScreen(
+                prefs = prefs,
+                totalDbEntries = (dbInitState as? DbInitState.Ready)?.totalEntries ?: 0,
+                isCheckingUpdate = isCheckingUpdate,
+                onBack = { showSettings = false },
+                onSetUyghurDisplayMode = { mode ->
+                    scope.launch { app.preferencesRepository.setUyghurDisplayMode(mode) }
+                },
+                onSetAppLanguage = { lang ->
+                    scope.launch { app.preferencesRepository.setAppLanguage(lang) }
+                },
+                onSetShowPronunciation = { show ->
+                    scope.launch { app.preferencesRepository.setShowPronunciation(show) }
+                },
+                onSetDynamicColor = { enabled ->
+                    scope.launch { app.preferencesRepository.setUseDynamicColor(enabled) }
+                },
+                onSetThemeMode = { mode ->
+                    scope.launch { app.preferencesRepository.setThemeMode(mode) }
+                },
+                onSaveTranslateConfig = { base, model, key ->
+                    scope.launch { app.preferencesRepository.setTranslateConfig(base, model, key) }
+                },
+                onCheckForUpdate = {
+                    scope.launch {
+                        isCheckingUpdate = true
+                        val res = app.appUpdateChecker.checkLatest(BuildConfig.VERSION_NAME)
+                        isCheckingUpdate = false
+                        res.onSuccess { info ->
+                            if (info != null) {
+                                // Manual check intentionally ignores skippedUpdateVersion
+                                pendingUpdate = info
+                            } else {
+                                showToast(upToDateMsg)
+                            }
+                        }.onFailure { err ->
+                            val msg = err.message ?: err.javaClass.simpleName
+                            showToast(context.getString(R.string.update_check_failed, msg))
+                        }
+                    }
+                },
+                onNotify = ::showToast,
+            )
+        } else {
+            Scaffold(
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                topBar = {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = stringResource(R.string.app_name),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        },
+                        actions = {
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Settings,
+                                    contentDescription = stringResource(R.string.settings_title),
+                                )
+                            }
+                        },
                     )
                 },
-                actions = {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(
-                            imageVector = Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.settings_title),
+                bottomBar = {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = currentTab == 0,
+                            onClick = { currentTab = 0 },
+                            icon = { Icon(Icons.Outlined.MenuBook, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_dictionary)) },
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == 1,
+                            onClick = { currentTab = 1 },
+                            icon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_converter)) },
+                        )
+                        NavigationBarItem(
+                            selected = currentTab == 2,
+                            onClick = { currentTab = 2 },
+                            icon = { Icon(Icons.Outlined.Translate, contentDescription = null) },
+                            label = { Text(stringResource(R.string.nav_translate)) },
                         )
                     }
                 },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = currentTab == 0,
-                    onClick = { currentTab = 0 },
-                    icon = { Icon(Icons.Outlined.MenuBook, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_dictionary)) },
-                )
-                NavigationBarItem(
-                    selected = currentTab == 1,
-                    onClick = { currentTab = 1 },
-                    icon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_converter)) },
-                )
-                NavigationBarItem(
-                    selected = currentTab == 2,
-                    onClick = { currentTab = 2 },
-                    icon = { Icon(Icons.Outlined.Translate, contentDescription = null) },
-                    label = { Text(stringResource(R.string.nav_translate)) },
-                )
-            }
-        },
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            when (currentTab) {
-                0 -> DictionaryScreen(
-                    query = dictQuery,
-                    onQueryChange = {
-                        dictQuery = it
-                        triggerSearch(it)
-                    },
-                    onSubmitQuery = { q ->
-                        if (q.isNotBlank()) {
-                            scope.launch {
-                                app.dictionaryRepository.addHistory(q)
-                                history = app.dictionaryRepository.getHistory()
-                            }
-                            triggerSearch(q)
-                        }
-                    },
-                    dbInitState = dbInitState,
-                    searchResponse = searchResponse,
-                    isSearching = isSearching,
-                    uyghurDisplayMode = prefs.uyghurDisplayMode,
-                    showPronunciation = prefs.showPronunciation,
-                    useTraditionalChinese = useTraditionalChinese,
-                    favoriteIds = favoriteIds,
-                    favorites = favorites,
-                    history = history,
-                    onToggleFavorite = { entry ->
-                        scope.launch {
-                            app.dictionaryRepository.toggleFavorite(entry)
-                            favoriteIds = app.dictionaryRepository.getFavoriteIds()
-                            favorites = app.dictionaryRepository.getFavorites()
-                        }
-                    },
-                    onClearHistory = {
-                        scope.launch {
-                            app.dictionaryRepository.clearHistory()
-                            history = emptyList()
-                        }
-                    },
-                    onSendToConverter = { text ->
-                        converterInput = text
-                        currentTab = 1
-                    },
-                    onSendToTranslate = { text, isUyghurInput ->
-                        translateInput = text
-                        translateResult = null
-                        translateError = null
-                        translateLangState = if (isUyghurInput) {
-                            translateLangState.selectInput(InputLang.UG).selectOutput(OutputLang.ZH)
-                        } else {
-                            translateLangState.selectInput(InputLang.ZH).selectOutput(OutputLang.UG)
-                        }
-                        currentTab = 2
-                    },
-                    onNotify = ::showToast,
-                )
-
-                1 -> ConverterScreen(
-                    inputText = converterInput,
-                    onInputChange = { converterInput = it },
-                    onNotify = ::showToast,
-                )
-
-                2 -> TranslateScreen(
-                    state = translateLangState,
-                    inputText = translateInput,
-                    isTranslating = isTranslating,
-                    result = translateResult,
-                    errorMessage = translateError,
-                    modelName = prefs.translateModel,
-                    onSelectInputLang = { lang ->
-                        translateLangState = translateLangState.selectInput(lang)
-                    },
-                    onSelectOutputLang = { lang ->
-                        translateLangState = translateLangState.selectOutput(lang)
-                    },
-                    onSelectInputUgScript = { script ->
-                        translateLangState = translateLangState.setInputUyghurScript(script)
-                    },
-                    onSelectOutputUgScript = { script ->
-                        translateLangState = translateLangState.setOutputUyghurScript(script)
-                    },
-                    onSelectOutputZhVariant = { variant ->
-                        translateLangState = translateLangState.setOutputChineseVariant(variant)
-                    },
-                    onSwap = {
-                        translateLangState = translateLangState.swap()
-                    },
-                    onInputChange = { translateInput = it },
-                    onTranslate = {
-                        scope.launch {
-                            isTranslating = true
-                            translateError = null
-                            val res = app.translateClient.translate(
-                                rawText = translateInput,
-                                state = translateLangState,
-                                apiBaseUrl = prefs.translateApiBaseUrl,
-                                model = prefs.translateModel,
-                                apiKey = prefs.translateApiKey,
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                ) {
+                    AnimatedContent(
+                        targetState = currentTab,
+                        transitionSpec = {
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(tween(240)) { it / 5 * dir } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(200)) { -it / 6 * dir } + fadeOut(tween(150)))
+                        },
+                        label = "tab_transition",
+                    ) { tab ->
+                        when (tab) {
+                            0 -> DictionaryScreen(
+                                query = dictQuery,
+                                onQueryChange = {
+                                    dictQuery = it
+                                    triggerSearch(it)
+                                },
+                                onSubmitQuery = { q ->
+                                    if (q.isNotBlank()) {
+                                        scope.launch {
+                                            app.dictionaryRepository.addHistory(q)
+                                            history = app.dictionaryRepository.getHistory()
+                                        }
+                                        triggerSearch(q)
+                                    }
+                                },
+                                dbInitState = dbInitState,
+                                searchResponse = searchResponse,
+                                isSearching = isSearching,
+                                uyghurDisplayMode = prefs.uyghurDisplayMode,
+                                showPronunciation = prefs.showPronunciation,
+                                useTraditionalChinese = useTraditionalChinese,
+                                localeTag = localeTag,
+                                favoriteIds = favoriteIds,
+                                favorites = favorites,
+                                history = history,
+                                onToggleFavorite = { entry ->
+                                    scope.launch {
+                                        app.dictionaryRepository.toggleFavorite(entry)
+                                        favoriteIds = app.dictionaryRepository.getFavoriteIds()
+                                        favorites = app.dictionaryRepository.getFavorites()
+                                    }
+                                },
+                                onClearHistory = {
+                                    scope.launch {
+                                        app.dictionaryRepository.clearHistory()
+                                        history = emptyList()
+                                    }
+                                },
+                                onSendToConverter = { text ->
+                                    converterInput = text
+                                    currentTab = 1
+                                },
+                                onSendToTranslate = { text, isUyghurInput ->
+                                    translateInput = text
+                                    translateResult = null
+                                    translateError = null
+                                    translateLangState = if (isUyghurInput) {
+                                        translateLangState.selectInput(InputLang.UG).selectOutput(OutputLang.ZH)
+                                    } else {
+                                        translateLangState.selectInput(InputLang.ZH).selectOutput(OutputLang.UG)
+                                    }
+                                    currentTab = 2
+                                },
+                                onLoadCulturalNote = { key, tag ->
+                                    app.dictionaryRepository.getCulturalNote(key, tag)
+                                },
+                                onLookupToken = { tok ->
+                                    app.dictionaryRepository.lookupWordToken(tok)
+                                },
+                                onBuildLiteralBreakdown = { phrase, isTrad ->
+                                    app.dictionaryRepository.buildLiteralBreakdown(phrase, isTrad)
+                                },
+                                onGetCachedAiExplanation = { id, tag ->
+                                    app.dictionaryRepository.getCachedAiExplanation(id, tag)
+                                },
+                                onGenerateAiExplanation = { entry, literalSummary, tag ->
+                                    val zh = if (useTraditionalChinese) entry.zhTc else entry.zhSc
+                                    val body = if (useTraditionalChinese) entry.bodyTc else entry.bodySc
+                                    val res = app.translateClient.explainCulturalEntry(
+                                        ug = entry.ug,
+                                        uly = entry.uly,
+                                        zh = zh,
+                                        body = body,
+                                        literalBreakdown = literalSummary,
+                                        uiLocaleTag = tag,
+                                        apiBaseUrl = prefs.translateApiBaseUrl,
+                                        model = prefs.translateModel,
+                                        apiKey = prefs.translateApiKey,
+                                    )
+                                    res.onSuccess { text ->
+                                        app.dictionaryRepository.saveAiExplanation(entry.id, tag, text)
+                                    }
+                                    res
+                                },
+                                onNotify = ::showToast,
                             )
-                            res.onSuccess {
-                                translateResult = it
-                            }.onFailure { err ->
-                                translateError = err.message ?: err.javaClass.simpleName
-                            }
-                            isTranslating = false
+
+                            1 -> ConverterScreen(
+                                inputText = converterInput,
+                                onInputChange = { converterInput = it },
+                                onNotify = ::showToast,
+                            )
+
+                            2 -> TranslateScreen(
+                                state = translateLangState,
+                                inputText = translateInput,
+                                isTranslating = isTranslating,
+                                result = translateResult,
+                                errorMessage = translateError,
+                                modelName = prefs.translateModel,
+                                onSelectInputLang = { lang ->
+                                    translateLangState = translateLangState.selectInput(lang)
+                                },
+                                onSelectOutputLang = { lang ->
+                                    translateLangState = translateLangState.selectOutput(lang)
+                                },
+                                onSelectInputUgScript = { script ->
+                                    translateLangState = translateLangState.setInputUyghurScript(script)
+                                },
+                                onSelectOutputUgScript = { script ->
+                                    translateLangState = translateLangState.setOutputUyghurScript(script)
+                                },
+                                onSelectOutputZhVariant = { variant ->
+                                    translateLangState = translateLangState.setOutputChineseVariant(variant)
+                                },
+                                onSwap = {
+                                    translateLangState = translateLangState.swap()
+                                },
+                                onInputChange = { translateInput = it },
+                                onTranslate = {
+                                    scope.launch {
+                                        isTranslating = true
+                                        translateError = null
+                                        val res = app.translateClient.translate(
+                                            rawText = translateInput,
+                                            state = translateLangState,
+                                            apiBaseUrl = prefs.translateApiBaseUrl,
+                                            model = prefs.translateModel,
+                                            apiKey = prefs.translateApiKey,
+                                        )
+                                        res.onSuccess {
+                                            translateResult = it
+                                        }.onFailure { err ->
+                                            translateError = err.message ?: err.javaClass.simpleName
+                                        }
+                                        isTranslating = false
+                                    }
+                                },
+                                onNotify = ::showToast,
+                            )
                         }
-                    },
-                    onNotify = ::showToast,
-                )
+                    }
+                }
             }
         }
+    }
+
+    // Update Available Dialog (startup automatic or manual check)
+    val update = pendingUpdate
+    if (update != null) {
+        UpdateAvailableDialog(
+            info = update,
+            onUpdateNow = {
+                pendingUpdate = null
+                openReleaseUrl(update.htmlUrl)
+            },
+            onSkipThisVersion = {
+                val tag = update.tagName
+                pendingUpdate = null
+                scope.launch {
+                    app.preferencesRepository.setSkippedUpdateVersion(tag)
+                }
+            },
+        )
     }
 }

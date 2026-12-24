@@ -1,7 +1,17 @@
 package com.siqyin.anardictionary.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -21,19 +32,23 @@ import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -49,6 +64,7 @@ import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.UyghurPhonetics
 import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConverterScreen(
     inputText: String,
@@ -57,6 +73,15 @@ fun ConverterScreen(
 ) {
     val clipboard = LocalClipboardManager.current
     val copiedMsg = stringResource(R.string.copied)
+    var swapAngle by remember { mutableFloatStateOf(0f) }
+    val animatedAngle by animateFloatAsState(
+        targetValue = swapAngle,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "converter_swap_rotation",
+    )
 
     val detected = remember(inputText) { UyghurScriptConverter.detectScript(inputText) }
     val isArabicInput = detected == DetectedScript.UYGHUR_ARABIC
@@ -90,10 +115,10 @@ fun ConverterScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Direction badge
+        // Expressive animated direction pill
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(999.dp),
         ) {
             Text(
                 text = if (isArabicInput) {
@@ -102,22 +127,22 @@ fun ConverterScreen(
                     stringResource(R.string.converter_dir_la_to_ar)
                 },
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Input box
         OutlinedTextField(
             value = inputText,
             onValueChange = onInputChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(150.dp),
+                .height(152.dp),
             placeholder = { Text(stringResource(R.string.converter_input_hint)) },
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(22.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 fontSize = 18.sp,
                 textDirection = if (isArabicInput) TextDirection.Rtl else TextDirection.Ltr,
@@ -131,18 +156,18 @@ fun ConverterScreen(
             },
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Quick helper keys for ULY diacritics + Paste/Swap
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("é", "ö", "ü", "’").forEach { ch ->
                     AssistChip(
                         onClick = { onInputChange(inputText + ch) },
+                        shape = RoundedCornerShape(999.dp),
                         label = { Text(ch, fontWeight = FontWeight.Bold) },
                     )
                 }
@@ -156,29 +181,36 @@ fun ConverterScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Swap button
+        // Rotating swap button
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.Center,
         ) {
-            OutlinedButton(
-                onClick = { if (outputText.isNotEmpty()) onInputChange(outputText) },
+            FilledTonalIconButton(
+                onClick = {
+                    if (outputText.isNotEmpty()) {
+                        swapAngle += 180f
+                        onInputChange(outputText)
+                    }
+                },
                 enabled = outputText.isNotEmpty(),
+                shape = CircleShape,
+                modifier = Modifier.size(46.dp),
             ) {
-                Icon(Icons.Outlined.SwapVert, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.swap))
+                Icon(
+                    imageVector = Icons.Outlined.SwapVert,
+                    contentDescription = stringResource(R.string.swap),
+                    modifier = Modifier.rotate(animatedAngle),
+                )
             }
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
 
         // Converted result card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
@@ -190,7 +222,8 @@ fun ConverterScreen(
                     Text(
                         text = stringResource(R.string.converter_output_label),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                     if (outputText.isNotEmpty()) {
                         TextButton(onClick = {
@@ -226,17 +259,22 @@ fun ConverterScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    if (ipa.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(10.dp))
+                    AnimatedVisibility(
+                        visible = ipa.isNotEmpty(),
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically(),
+                    ) {
                         Text(
                             text = "${stringResource(R.string.ipa_label)}: $ipa",
                             style = MaterialTheme.typography.bodySmall,
                             fontStyle = FontStyle.Italic,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 10.dp),
                         )
                     }
                 }
             }
         }
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
