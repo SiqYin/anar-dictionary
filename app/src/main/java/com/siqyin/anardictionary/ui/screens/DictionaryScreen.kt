@@ -105,6 +105,7 @@ import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import com.siqyin.anardictionary.data.db.DbInitState
 import com.siqyin.anardictionary.data.prefs.UyghurDisplayMode
 import com.siqyin.anardictionary.data.repository.DictEntry
+import com.siqyin.anardictionary.data.repository.EntryMorphologyState
 import com.siqyin.anardictionary.data.repository.LiteralTokenGloss
 import com.siqyin.anardictionary.data.repository.MorphSearchMatch
 import com.siqyin.anardictionary.data.repository.SearchResponse
@@ -144,10 +145,11 @@ fun DictionaryScreen(
     onLookupToken: suspend (token: String) -> WordTokenLookup,
     onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
     onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
-    onGetLexiconPossHint: suspend (ug: String) -> String,
+    onInspectEntryMorphology: suspend (DictEntry) -> EntryMorphologyState,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
     onOpenAffixGuide: (AffixGuide) -> Unit,
+    onOpenGrammarGuide: () -> Unit,
     onNotify: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -224,6 +226,19 @@ fun DictionaryScreen(
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.History,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+            )
+
+            AssistChip(
+                onClick = onOpenGrammarGuide,
+                shape = RoundedCornerShape(999.dp),
+                label = { Text(stringResource(R.string.grammar_guide_chip)) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.MenuBook,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -527,7 +542,7 @@ fun DictionaryScreen(
                 onLoadCulturalNote = onLoadCulturalNote,
                 onBuildLiteralBreakdown = onBuildLiteralBreakdown,
                 onAnalyzePhraseTokens = onAnalyzePhraseTokens,
-                onGetLexiconPossHint = onGetLexiconPossHint,
+                onInspectEntryMorphology = onInspectEntryMorphology,
                 onGetCachedAiExplanation = onGetCachedAiExplanation,
                 onGenerateAiExplanation = onGenerateAiExplanation,
             )
@@ -774,16 +789,32 @@ private fun DictEntryCard(
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
-                    val posLabel = localizedPosLabel(entry.pos)
-                    if (posLabel.isNotEmpty()) {
+                    val ugPosLabel = localizedPosLabel(entry.pos)
+                    if (ugPosLabel.isNotEmpty()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                         ) {
                             Text(
-                                text = posLabel,
+                                text = "${stringResource(R.string.pos_ug_prefix)}·$ugPosLabel",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                    val zhPosLabel = localizedPosLabel(entry.zhPos)
+                    if (zhPosLabel.isNotEmpty() && zhPosLabel != ugPosLabel) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.pos_zh_prefix)}·$zhPosLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
@@ -941,7 +972,7 @@ private fun EntryDetailSheet(
     onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
     onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
     onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
-    onGetLexiconPossHint: suspend (ug: String) -> String,
+    onInspectEntryMorphology: suspend (DictEntry) -> EntryMorphologyState,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
 ) {
@@ -961,9 +992,26 @@ private fun EntryDetailSheet(
         entry.pos in setOf("idiom", "proverb", "phrase", "gloss") || entry.tags.isNotEmpty()
 
     var tokenAnalyses by remember(entry.id) { mutableStateOf<Map<String, MorphAnalysis?>>(emptyMap()) }
-    var possHint by remember(entry.id) { mutableStateOf("") }
-    val paradigm = remember(entry.ug, entry.pos, possHint) {
-        if (isMultiWord) null else UyghurMorphology.generateParadigm(entry.ug, entry.pos, possHint)
+    var morphState by remember(entry.id) { mutableStateOf<EntryMorphologyState?>(null) }
+    val paradigm = remember(entry.ug, entry.pos, morphState) {
+        val ms = morphState ?: return@remember null
+        if (isMultiWord) {
+            null
+        } else if (ms.isInflectedSurface && ms.resolvedLemma != null) {
+            UyghurMorphology.generateParadigm(
+                rawUg = ms.resolvedLemma,
+                pos = ms.resolvedLemmaPos,
+                possHint = ms.resolvedPossHint,
+                isVerifiedBaseRoot = ms.isVerifiedBaseRoot,
+            )
+        } else {
+            UyghurMorphology.generateParadigm(
+                rawUg = entry.ug,
+                pos = entry.pos,
+                possHint = ms.resolvedPossHint,
+                isVerifiedBaseRoot = ms.isVerifiedBaseRoot,
+            )
+        }
     }
 
     var insightExpanded by remember(entry.id) { mutableStateOf(entry.noteKey.isNotEmpty()) }
@@ -982,7 +1030,7 @@ private fun EntryDetailSheet(
             tokenAnalyses = onAnalyzePhraseTokens(entry.ug)
             literalBreakdown = onBuildLiteralBreakdown(entry.ug, useTraditionalChinese)
         } else {
-            possHint = onGetLexiconPossHint(entry.ug)
+            morphState = onInspectEntryMorphology(entry)
         }
         aiExplanation = onGetCachedAiExplanation(entry.id, localeTag)
     }
@@ -1024,17 +1072,29 @@ private fun EntryDetailSheet(
             }
         }
 
-        // POS & tag badges
-        val posLabel = localizedPosLabel(entry.pos)
-        if (posLabel.isNotEmpty() || entry.tags.isNotEmpty()) {
+        // Dual POS (Uyghur + Chinese) & tag badges
+        val ugPosLabel = localizedPosLabel(entry.pos)
+        val zhPosLabel = localizedPosLabel(entry.zhPos)
+        if (ugPosLabel.isNotEmpty() || zhPosLabel.isNotEmpty() || entry.tags.isNotEmpty()) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (posLabel.isNotEmpty()) {
+                if (ugPosLabel.isNotEmpty()) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.primaryContainer) {
+                        Text(
+                            text = "${stringResource(R.string.pos_ug_prefix)}·$ugPosLabel",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+                if (zhPosLabel.isNotEmpty()) {
                     Surface(shape = RoundedCornerShape(999.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
-                            text = posLabel,
+                            text = "${stringResource(R.string.pos_zh_prefix)}·$zhPosLabel",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -1050,6 +1110,50 @@ private fun EntryDetailSheet(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                         )
                     }
+                }
+            }
+        }
+
+        // Inflected-surface warning card (when entry itself is already suffixed, never double-inflect!)
+        val inflectedMs = morphState
+        if (inflectedMs != null && inflectedMs.isInflectedSurface && inflectedMs.resolvedLemma != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.inflected_form_banner),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                    inflectedMs.analysis?.let { a ->
+                        if (a.parts.size > 1) {
+                            MorphemeColoredRow(
+                                parts = a.parts,
+                                displayMode = displayMode,
+                                onAffixClick = onAffixClick,
+                                compact = true,
+                            )
+                        }
+                    }
+                    SuggestionChip(
+                        onClick = { onWordTokenClick(inflectedMs.resolvedLemma) },
+                        shape = RoundedCornerShape(999.dp),
+                        label = {
+                            Text(
+                                text = stringResource(R.string.inflected_base_lemma, inflectedMs.resolvedLemma),
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -1361,8 +1465,13 @@ private fun EntryDetailSheet(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f),
                         ) {
+                            val tableTitle = if (morphState?.isInflectedSurface == true && morphState?.resolvedLemma != null) {
+                                stringResource(R.string.inflection_table_for_lemma, morphState!!.resolvedLemma!!)
+                            } else {
+                                stringResource(R.string.inflection_table_title)
+                            }
                             Text(
-                                text = stringResource(R.string.inflection_table_title),
+                                text = tableTitle,
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -1629,10 +1738,20 @@ private fun HyperlinkedWordChip(
 @Composable
 private fun localizedPosLabel(pos: String): String = when (pos) {
     "noun" -> stringResource(R.string.pos_noun)
+    "propn" -> stringResource(R.string.pos_propn)
     "verb" -> stringResource(R.string.pos_verb)
+    "adj" -> stringResource(R.string.pos_adj)
+    "adv" -> stringResource(R.string.pos_adv)
+    "num" -> stringResource(R.string.pos_num)
+    "clf" -> stringResource(R.string.pos_clf)
     "pronoun" -> stringResource(R.string.pos_pronoun)
+    "prep" -> stringResource(R.string.pos_prep)
+    "postp" -> stringResource(R.string.pos_postp)
+    "conj" -> stringResource(R.string.pos_conj)
     "particle" -> stringResource(R.string.pos_particle)
     "interjection" -> stringResource(R.string.pos_interjection)
+    "onomatopoeia" -> stringResource(R.string.pos_onomatopoeia)
+    "affix" -> stringResource(R.string.pos_affix)
     "idiom" -> stringResource(R.string.pos_idiom)
     "proverb" -> stringResource(R.string.pos_proverb)
     "phrase" -> stringResource(R.string.pos_phrase)

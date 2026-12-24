@@ -74,6 +74,7 @@ import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
 import com.siqyin.anardictionary.ui.screens.AffixDetailScreen
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
 import com.siqyin.anardictionary.ui.screens.DictionaryScreen
+import com.siqyin.anardictionary.ui.screens.GrammarGuideScreen
 import com.siqyin.anardictionary.ui.screens.SettingsScreen
 import com.siqyin.anardictionary.ui.screens.TranslateScreen
 import com.siqyin.anardictionary.ui.theme.AnarDictionaryTheme
@@ -153,14 +154,15 @@ private fun AnarRootApp(
     // 3 primary screens: 0 = Dictionary, 1 = Converter, 2 = Translate
     var currentTab by remember { mutableIntStateOf(0) }
     var showSettings by remember { mutableStateOf(false) }
+    var showGrammarGuide by remember { mutableStateOf(false) }
     var activeAffixGuide by remember { mutableStateOf<AffixGuide?>(null) }
     var showThemeMenu by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = showSettings || activeAffixGuide != null) {
-        if (showSettings) {
-            showSettings = false
-        } else {
-            activeAffixGuide = null
+    BackHandler(enabled = showSettings || activeAffixGuide != null || showGrammarGuide) {
+        when {
+            showSettings -> showSettings = false
+            activeAffixGuide != null -> activeAffixGuide = null
+            showGrammarGuide -> showGrammarGuide = false
         }
     }
 
@@ -247,8 +249,9 @@ private fun AnarRootApp(
     }
 
     val overlayKey = when {
-        showSettings -> 1
+        showSettings -> 3
         activeAffixGuide != null -> 2
+        showGrammarGuide -> 1
         else -> 0
     }
 
@@ -274,6 +277,14 @@ private fun AnarRootApp(
                 onNotify = ::showToast,
             )
         } else if (screenState == 1) {
+            GrammarGuideScreen(
+                displayMode = prefs.uyghurDisplayMode,
+                localeTag = localeTag,
+                onBack = { showGrammarGuide = false },
+                onOpenAffixGuide = { activeAffixGuide = it },
+                onNotify = ::showToast,
+            )
+        } else if (screenState == 3) {
             SettingsScreen(
                 prefs = prefs,
                 totalDbEntries = (dbInitState as? DbInitState.Ready)?.totalEntries ?: 0,
@@ -490,8 +501,8 @@ private fun AnarRootApp(
                                 onAnalyzePhraseTokens = { phrase ->
                                     app.dictionaryRepository.analyzePhraseTokens(phrase)
                                 },
-                                onGetLexiconPossHint = { ug ->
-                                    app.dictionaryRepository.getLexiconPossHint(ug)
+                                onInspectEntryMorphology = { entry ->
+                                    app.dictionaryRepository.inspectEntryMorphology(entry)
                                 },
                                 onGetCachedAiExplanation = { id, tag ->
                                     app.dictionaryRepository.getCachedAiExplanation(id, tag)
@@ -516,6 +527,7 @@ private fun AnarRootApp(
                                     res
                                 },
                                 onOpenAffixGuide = { guide -> activeAffixGuide = guide },
+                                onOpenGrammarGuide = { showGrammarGuide = true },
                                 onNotify = ::showToast,
                             )
 

@@ -173,4 +173,26 @@
     <string name="affix_role_participle">分詞／副動詞／助詞</string>
     <string name="affix_role_person">人稱尾綴</string>
     <string name="affix_role_derivational">構詞／語態</string>
+    <string name="grammar_guide_chip">語法指南</string>
+    <string name="grammar_guide_title">維吾爾語語法與語音指南</string>
+    <string name="grammar_tab_vowel_i">i 與音值</string>
+    <string name="grammar_tab_harmony">母音和諧</string>
+    <string name="grammar_tab_order">黏著順序</string>
+    <string name="grammar_tab_catalog">全部詞綴</string>
+    <string name="grammar_tap_affix_hint">點擊任意彩色尾綴可查看完整變體與用法</string>
+    <string name="pos_ug_prefix">維</string>
+    <string name="pos_zh_prefix">漢</string>
+    <string name="pos_propn">專有名詞</string>
+    <string name="pos_adj">形容詞</string>
+    <string name="pos_adv">副詞</string>
+    <string name="pos_num">數詞</string>
+    <string name="pos_clf">量詞</string>
+    <string name="pos_prep">介詞</string>
+    <string name="pos_postp">後置詞</string>
+    <string name="pos_conj">連詞</string>
+    <string name="pos_onomatopoeia">擬聲詞</string>
+    <string name="pos_affix">詞綴</string>
+    <string name="inflected_form_banner">該詞條為已黏著尾綴的變體詞形</string>
+    <string name="inflected_base_lemma">原形：%1$s</string>
+    <string name="inflection_table_for_lemma">原形「%1$s」的格變化／活用表</string>
 </resources>

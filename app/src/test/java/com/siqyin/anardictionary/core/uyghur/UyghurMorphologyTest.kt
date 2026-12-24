@@ -212,6 +212,18 @@ class UyghurMorphologyTest {
         assertNull(UyghurMorphology.generateParadigm("ۋە", "particle"))
         assertNull(UyghurMorphology.generateParadigm("ياخشىمۇسىز", "interjection"))
         assertNull(UyghurMorphology.generateParadigm("ئانار", "idiom"))
+        // Non-inflectable POS categories must never receive paradigms
+        for (pos in listOf("adj", "adv", "num", "clf", "postp", "conj", "propn", "affix", "")) {
+            assertNull("Expected null paradigm for pos='$pos'", UyghurMorphology.generateParadigm("ياخشى", pos))
+        }
+        // Unverified / already-inflected surface nouns must never be double-inflected
+        assertNull(UyghurMorphology.generateParadigm("ئادەملەر", "noun", isVerifiedBaseRoot = false))
+        assertNull(UyghurMorphology.generateParadigm("ئاسماندا", "noun", isVerifiedBaseRoot = false))
+        assertNull(UyghurMorphology.generateParadigm("سىستېمىسى", "noun", isVerifiedBaseRoot = false))
+        // Conjugated verb forms must never be treated as verb citation lemmas
+        assertNull(UyghurMorphology.generateParadigm("كەلگەن", "verb"))
+        assertNull(UyghurMorphology.generateParadigm("ئېلىپ", "verb"))
+        assertNull(UyghurMorphology.generateParadigm("بارىدۇ", "verb"))
     }
 
     @Test

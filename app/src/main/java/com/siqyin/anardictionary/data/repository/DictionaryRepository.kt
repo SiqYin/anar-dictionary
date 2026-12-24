@@ -36,6 +36,17 @@ data class DictEntry(
     val rankScore: Int = 50,
     val noteKey: String = "",
     val en: String = "",
+    val zhPos: String = "",
+    val baseLemma: String = "",
+)
+
+data class EntryMorphologyState(
+    val isInflectedSurface: Boolean,
+    val analysis: MorphAnalysis?,
+    val resolvedLemma: String?,
+    val resolvedLemmaPos: String,
+    val resolvedPossHint: String,
+    val isVerifiedBaseRoot: Boolean,
 )
 
 data class MorphSearchMatch(
@@ -203,7 +214,7 @@ class DictionaryRepository(context: Context) {
                         try {
                             collect(
                                 db, seen, results, limit, cc,
-                                "SELECT e.id, e.dir, e.ug, e.zh_sc, e.pinyin, e.body, e.pos, e.tags, e.rank_score, e.note_key, e.en FROM entries e JOIN entries_en_fts f ON e.id = f.docid WHERE f.en MATCH ? ORDER BY e.rank_score ASC, length(e.en) ASC LIMIT ?",
+                                "SELECT e.id, e.dir, e.ug, e.zh_sc, e.pinyin, e.body, e.pos, e.tags, e.rank_score, e.note_key, e.en, e.zh_pos, e.base_lemma FROM entries e JOIN entries_en_fts f ON e.id = f.docid WHERE f.en MATCH ? ORDER BY e.rank_score ASC, length(e.en) ASC LIMIT ?",
                                 arrayOf(ftsQuery, rem.toString()),
                             )
                         } catch (_: Exception) {
@@ -538,6 +549,8 @@ class DictionaryRepository(context: Context) {
         val rankScore = c.getInt(8)
         val noteKey = c.getString(9).orEmpty()
         val en = if (c.columnCount > 10) c.getString(10).orEmpty() else ""
+        val zhPos = if (c.columnCount > 11) c.getString(11).orEmpty() else ""
+        val baseLemma = if (c.columnCount > 12) c.getString(12).orEmpty() else ""
         return DictEntry(
             id = id,
             dir = dir,
@@ -555,7 +568,57 @@ class DictionaryRepository(context: Context) {
             rankScore = rankScore,
             noteKey = noteKey,
             en = en,
+            zhPos = zhPos,
+            baseLemma = baseLemma,
         )
+    }
+
+    suspend fun inspectEntryMorphology(entry: DictEntry): EntryMorphologyState =
+        withContext(Dispatchers.IO) {
+            val ug = UyghurScriptConverter.normalizeArabic(entry.ug).trim()
+            if (ug.isEmpty() || ug.contains(' ') || ug.startsWith('-') || ug.startsWith('−')) {
+                return@withContext EntryMorphologyState(
+                    isInflectedSurface = false,
+                    analysis = null,
+                    resolvedLemma = null,
+                    resolvedLemmaPos = entry.pos,
+                    resolvedPossHint = "",
+                    isVerifiedBaseRoot = false,
+                )
+            }
+            val db = dictDbHelper.ensureReady()
+            val verified = analyzeTokenVerified(db, ug)
+            val flaggedLemma = entry.baseLemma.takeIf { it.isNotBlank() }
+            if (verified != null || flaggedLemma != null) {
+                val lemma = verified?.second ?: flaggedLemma!!
+                val lemmaPos = lookupLexiconPos(db, lemma) ?: ""
+                val possHint = queryPossHint(db, lemma)
+                return@withContext EntryMorphologyState(
+                    isInflectedSurface = true,
+                    analysis = verified?.first,
+                    resolvedLemma = lemma,
+                    resolvedLemmaPos = lemmaPos,
+                    resolvedPossHint = possHint,
+                    isVerifiedBaseRoot = isKnownRoot(db, lemma),
+                )
+            }
+            EntryMorphologyState(
+                isInflectedSurface = false,
+                analysis = null,
+                resolvedLemma = null,
+                resolvedLemmaPos = entry.pos,
+                resolvedPossHint = queryPossHint(db, ug),
+                isVerifiedBaseRoot = isKnownRoot(db, ug),
+            )
+        }
+
+    private fun queryPossHint(db: SQLiteDatabase, word: String): String {
+        return try {
+            db.rawQuery("SELECT poss_hint FROM lexicon WHERE word = ? LIMIT 1", arrayOf(word))
+                .use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }
+        } catch (_: Exception) {
+            ""
+        }
     }
 
     suspend fun getCachedAiExplanation(entryId: Long, localeTag: String): String? =
@@ -662,6 +725,6 @@ class DictionaryRepository(context: Context) {
 
     companion object {
         private const val ENTRY_COLS =
-            "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en"
+            "id, dir, ug, zh_sc, pinyin, body, pos, tags, rank_score, note_key, en, zh_pos, base_lemma"
     }
 }

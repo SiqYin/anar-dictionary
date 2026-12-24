@@ -173,4 +173,26 @@
     <string name="affix_role_participle">سۈپەتدېش / رەۋىشدېش / يۈكلىمە</string>
     <string name="affix_role_person">شەخس قوشۇمچىسى</string>
     <string name="affix_role_derivational">سۆز ياساش / دەرىجە</string>
+    <string name="grammar_guide_chip">گىرامماتىكا</string>
+    <string name="grammar_guide_title">ئۇيغۇر تىلى گىرامماتىكىسى</string>
+    <string name="grammar_tab_vowel_i">«ى» تاۋۇشى</string>
+    <string name="grammar_tab_harmony">ئاھاڭداشلىق</string>
+    <string name="grammar_tab_order">تەرتىپ</string>
+    <string name="grammar_tab_catalog">قوشۇمچىلار</string>
+    <string name="grammar_tap_affix_hint">خالىغان رەڭلىك قوشۇمچىنى بېسىپ تەپسىلاتىنى كۆرۈڭ</string>
+    <string name="pos_ug_prefix">ئۇي</string>
+    <string name="pos_zh_prefix">خەن</string>
+    <string name="pos_propn">خاس ئىسىم</string>
+    <string name="pos_adj">سۈپەت</string>
+    <string name="pos_adv">رەۋىش</string>
+    <string name="pos_num">سان</string>
+    <string name="pos_clf">مىقدار</string>
+    <string name="pos_prep">ئالدى تىرەك</string>
+    <string name="pos_postp">تىركەلمە</string>
+    <string name="pos_conj">باغلىغۇچى</string>
+    <string name="pos_onomatopoeia">تەقلىد سۆز</string>
+    <string name="pos_affix">قوشۇمچە</string>
+    <string name="inflected_form_banner">بۇ سۆز قوشۇمچە ئۇلانغان ئۆزگەرگەن شەكلى</string>
+    <string name="inflected_base_lemma">ئەسلى شەكلى: %1$s</string>
+    <string name="inflection_table_for_lemma">«%1$s» نىڭ تۈرلىنىش جەدۋىلى</string>
 </resources>

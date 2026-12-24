@@ -178,4 +178,26 @@
     <string name="affix_role_participle">Participle / Particle</string>
     <string name="affix_role_person">Person Ending</string>
     <string name="affix_role_derivational">Derivational / Voice</string>
+    <string name="grammar_guide_chip">Grammar</string>
+    <string name="grammar_guide_title">Uyghur Grammar &amp; Phonology</string>
+    <string name="grammar_tab_vowel_i">Vowel i</string>
+    <string name="grammar_tab_harmony">Harmony</string>
+    <string name="grammar_tab_order">Suffix Order</string>
+    <string name="grammar_tab_catalog">All Affixes</string>
+    <string name="grammar_tap_affix_hint">Tap any colored suffix to view its full guide</string>
+    <string name="pos_ug_prefix">UG</string>
+    <string name="pos_zh_prefix">ZH</string>
+    <string name="pos_propn">Proper Noun</string>
+    <string name="pos_adj">Adjective</string>
+    <string name="pos_adv">Adverb</string>
+    <string name="pos_num">Numeral</string>
+    <string name="pos_clf">Classifier</string>
+    <string name="pos_prep">Preposition</string>
+    <string name="pos_postp">Postposition</string>
+    <string name="pos_conj">Conjunction</string>
+    <string name="pos_onomatopoeia">Onomatopoeia</string>
+    <string name="pos_affix">Affix</string>
+    <string name="inflected_form_banner">Already inflected surface form</string>
+    <string name="inflected_base_lemma">Base lemma: %1$s</string>
+    <string name="inflection_table_for_lemma">Inflection table for lemma “%1$s”</string>
 </resources>

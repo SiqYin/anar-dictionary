@@ -173,4 +173,26 @@
     <string name="affix_role_participle">分詞・副動詞・助詞</string>
     <string name="affix_role_person">人称語尾</string>
     <string name="affix_role_derivational">派生・態</string>
+    <string name="grammar_guide_chip">文法ガイド</string>
+    <string name="grammar_guide_title">ウイグル語文法・音声ガイド</string>
+    <string name="grammar_tab_vowel_i">母音 i</string>
+    <string name="grammar_tab_harmony">母音調和</string>
+    <string name="grammar_tab_order">接続順</string>
+    <string name="grammar_tab_catalog">接尾辞一覧</string>
+    <string name="grammar_tap_affix_hint">色付きの接尾辞をタップすると詳細を表示します</string>
+    <string name="pos_ug_prefix">ウ</string>
+    <string name="pos_zh_prefix">中</string>
+    <string name="pos_propn">固有名詞</string>
+    <string name="pos_adj">形容詞</string>
+    <string name="pos_adv">副詞</string>
+    <string name="pos_num">数詞</string>
+    <string name="pos_clf">量詞</string>
+    <string name="pos_prep">前置詞</string>
+    <string name="pos_postp">後置詞</string>
+    <string name="pos_conj">接続詞</string>
+    <string name="pos_onomatopoeia">擬音語・擬態語</string>
+    <string name="pos_affix">接辞</string>
+    <string name="inflected_form_banner">接尾辞が付加された変化形です</string>
+    <string name="inflected_base_lemma">原形：%1$s</string>
+    <string name="inflection_table_for_lemma">原形「%1$s」の格変化・活用表</string>
 </resources>

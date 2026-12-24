@@ -763,24 +763,49 @@ object UyghurMorphology {
      * Generates a linguistically verified inflection paradigm for a single Uyghur lemma,
      * optionally guided by official `imlalughet` possessive hints (e.g. `ئاغزى`, `ئارمىيەسى`,
      * `پولۇيۇم، پولۇيۇڭ، پولۇسى`).
+     *
+     * Strict guard against mechanical double-inflection:
+     *   - Only `noun`, `verb`, and `pronoun` receive paradigms.
+     *   - Non-inflectable classes (`adj`, `adv`, `num`, `clf`, `postp`, `conj`, `particle`,
+     *     `interjection`, `onomatopoeia`, `affix`, `propn`, `idiom`, `proverb`, `phrase`, `gloss`)
+     *     always return `null`.
+     *   - Verbs MUST be citation infinitives ending in `-ماق`/`-مەك`.
+     *   - Nouns MUST be verified base roots in `lexicon` (`isVerifiedBaseRoot == true`).
      */
-    fun generateParadigm(rawUg: String, pos: String, possHint: String = ""): InflectionTable? {
+    fun generateParadigm(
+        rawUg: String,
+        pos: String,
+        possHint: String = "",
+        isVerifiedBaseRoot: Boolean = true,
+    ): InflectionTable? {
         val ug = UyghurScriptConverter.normalizeArabic(rawUg).trim()
-        if (ug.isEmpty() || ug.contains(' ') || ug.contains('،') || ug.contains('(')) return null
-        if (pos in setOf("particle", "interjection", "onomatopoeia", "phrase", "idiom", "proverb", "gloss")) {
+        if (
+            ug.isEmpty() ||
+            ug.contains(' ') ||
+            ug.contains('-') ||
+            ug.contains('−') ||
+            ug.contains('،') ||
+            ug.contains(',') ||
+            ug.contains('(') ||
+            ug.contains(')')
+        ) {
             return null
         }
 
-        if (pos == "pronoun") {
-            return pronounTable(ug)
+        return when (pos) {
+            "pronoun" -> pronounTable(ug)
+            "verb" -> {
+                if ((ug.endsWith("ماق") || ug.endsWith("مەك")) && ug.length >= 4) {
+                    buildVerbTable(ug)
+                } else {
+                    null
+                }
+            }
+            "noun" -> {
+                if (isVerifiedBaseRoot) buildNominalTable(ug, possHint) else null
+            }
+            else -> null
         }
-        if (pos == "verb" || ((ug.endsWith("ماق") || ug.endsWith("مەك")) && ug.length >= 4)) {
-            return buildVerbTable(ug)
-        }
-        if (pos == "noun" || pos == "adj" || pos.isEmpty()) {
-            return buildNominalTable(ug, possHint)
-        }
-        return null
     }
 
     private fun splitPossForm(labelKey: String, full: String, suffixes: List<String>, tagId: String): InflectionForm {

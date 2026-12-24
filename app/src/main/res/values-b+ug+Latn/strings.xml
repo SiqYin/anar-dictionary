@@ -173,4 +173,26 @@
     <string name="affix_role_participle">Süpetdésh / rewishdésh / yüklime</string>
     <string name="affix_role_person">Shexis qoshumchisi</string>
     <string name="affix_role_derivational">Söz yasash / derije</string>
+    <string name="grammar_guide_chip">Grammatika</string>
+    <string name="grammar_guide_title">Uyghur tili grammatikisi</string>
+    <string name="grammar_tab_vowel_i">«i» tawushi</string>
+    <string name="grammar_tab_harmony">Ahangdashliq</string>
+    <string name="grammar_tab_order">Tertip</string>
+    <string name="grammar_tab_catalog">Qoshumchilar</string>
+    <string name="grammar_tap_affix_hint">Xalighan renglik qoshumchini bésip tepsilatini körüng</string>
+    <string name="pos_ug_prefix">UY</string>
+    <string name="pos_zh_prefix">ZH</string>
+    <string name="pos_propn">Xas isim</string>
+    <string name="pos_adj">Süpet</string>
+    <string name="pos_adv">Rewish</string>
+    <string name="pos_num">San</string>
+    <string name="pos_clf">Miqdar</string>
+    <string name="pos_prep">Aldi tirek</string>
+    <string name="pos_postp">Tirkelme</string>
+    <string name="pos_conj">Baghlighuchi</string>
+    <string name="pos_onomatopoeia">Teqlid söz</string>
+    <string name="pos_affix">Qoshumche</string>
+    <string name="inflected_form_banner">Bu söz qoshumche ulan’ghan özgergen shekli</string>
+    <string name="inflected_base_lemma">Esli shekli: %1$s</string>
+    <string name="inflection_table_for_lemma">«%1$s» ning türlinish jedwili</string>
 </resources>
