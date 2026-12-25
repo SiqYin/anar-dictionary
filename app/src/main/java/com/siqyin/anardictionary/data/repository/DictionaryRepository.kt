@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import com.siqyin.anardictionary.core.chinese.ChineseConverter
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
+import com.siqyin.anardictionary.core.uyghur.LiteralGlossFormatter
 import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
 import com.siqyin.anardictionary.core.uyghur.UyghurAffixCatalog
@@ -70,6 +71,10 @@ data class LiteralTokenGloss(
     val tokenLatin: String,
     val gloss: String,
     val analysis: MorphAnalysis?,
+    val lemmaArabic: String = tokenArabic,
+    val sourceZhSc: String = "",
+    val sourceEn: String = "",
+    val needsOnlineJa: Boolean = false,
 )
 
 data class SearchResponse(
@@ -453,7 +458,7 @@ class DictionaryRepository(context: Context) {
 
     suspend fun buildLiteralBreakdown(
         ugPhrase: String,
-        useTraditionalChinese: Boolean,
+        localeTag: String,
     ): List<LiteralTokenGloss> = withContext(Dispatchers.IO) {
         val tokens = ugPhrase.split(Regex("\\s+"))
             .map { cleanWordToken(it) }
@@ -494,16 +499,49 @@ class DictionaryRepository(context: Context) {
                 matchedEntry = lTemp.firstOrNull()
             }
 
-            val gloss = if (matchedEntry != null) {
-                val zh = if (useTraditionalChinese) matchedEntry.zhTc else matchedEntry.zhSc
-                zh.take(28)
+            val lemmaAr = verified?.second ?: ar
+            val cachedJa = if (localeTag == "ja") {
+                userDbHelper.getCachedExplanation("tok_ja:$ar", "ja")
+                    ?: if (lemmaAr != ar) userDbHelper.getCachedExplanation("tok_ja:$lemmaAr", "ja") else null
             } else {
-                ""
+                null
             }
-            out.add(LiteralTokenGloss(ar, lat, gloss, verified?.first))
+            val formatted = LiteralGlossFormatter.format(
+                localeTag = localeTag,
+                tokenArabic = ar,
+                tokenLatin = lat,
+                lemmaArabic = lemmaAr,
+                zhSc = matchedEntry?.zhSc.orEmpty(),
+                zhTc = matchedEntry?.zhTc.orEmpty(),
+                en = matchedEntry?.en.orEmpty(),
+                pos = matchedEntry?.pos.orEmpty(),
+                analysis = verified?.first,
+                cachedJaGloss = cachedJa,
+            )
+            out.add(
+                LiteralTokenGloss(
+                    tokenArabic = ar,
+                    tokenLatin = lat,
+                    gloss = formatted.gloss,
+                    analysis = verified?.first,
+                    lemmaArabic = lemmaAr,
+                    sourceZhSc = matchedEntry?.zhSc.orEmpty(),
+                    sourceEn = matchedEntry?.en.orEmpty(),
+                    needsOnlineJa = formatted.needsOnlineJa,
+                )
+            )
         }
         out
     }
+
+    suspend fun saveCachedJaTokenGlosses(translations: Map<String, String>) =
+        withContext(Dispatchers.IO) {
+            translations.forEach { (key, value) ->
+                if (key.isNotBlank() && value.isNotBlank()) {
+                    userDbHelper.saveExplanation("tok_ja:$key", "ja", value.trim())
+                }
+            }
+        }
 
     private fun hasExactUg(db: SQLiteDatabase, ug: String): Boolean {
         return db.rawQuery("SELECT 1 FROM entries WHERE ug = ? LIMIT 1", arrayOf(ug))

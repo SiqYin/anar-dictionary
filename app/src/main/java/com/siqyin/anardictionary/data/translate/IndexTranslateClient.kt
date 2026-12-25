@@ -1,6 +1,7 @@
 package com.siqyin.anardictionary.data.translate
 
 import com.siqyin.anardictionary.core.chinese.ChineseConverter
+import com.siqyin.anardictionary.core.uyghur.LiteralGlossFormatter
 import com.siqyin.anardictionary.core.uyghur.UyghurScriptConverter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -195,6 +196,47 @@ class IndexTranslateClient(
             apiKey = apiKey,
             emptyErrorMessage = "Empty explanation response",
         ).map { it.content }
+    }
+
+    /**
+     * Batch-translates dictionary token glosses into concise Japanese using Index-Translate-2B.
+     * Input triples: `(cacheKey, zhSc, en)`.
+     */
+    suspend fun translateLiteralTokensToJapanese(
+        tokens: List<Triple<String, String, String>>,
+        apiBaseUrl: String,
+        model: String,
+        apiKey: String = "",
+    ): Result<Map<String, String>> = withContext(Dispatchers.IO) {
+        val valid = tokens.filter { it.second.isNotBlank() || it.third.isNotBlank() }
+        if (valid.isEmpty()) return@withContext Result.success(emptyMap())
+
+        val keys = valid.map { it.first }
+        val lines = valid.mapIndexed { idx, (_, zhSc, en) ->
+            val src = when {
+                zhSc.isNotBlank() && en.isNotBlank() -> "$zhSc ($en)"
+                zhSc.isNotBlank() -> zhSc
+                else -> en
+            }.take(60)
+            "${idx + 1}. $src"
+        }.joinToString("\n")
+
+        val prompt = buildString {
+            appendLine("请将以下编号的词典词义简洁地翻译为日语单词或短语（每行只保留对应编号和简短日语释义，不要任何解释）。")
+            appendLine(lines)
+        }
+
+        val preferredModel = if (isPublicBilibiliEndpoint(apiBaseUrl)) MODEL_2B else model
+        executeChatCompletion(
+            prompt = prompt,
+            temperature = 0.0,
+            apiBaseUrl = apiBaseUrl,
+            requestedModel = preferredModel,
+            apiKey = apiKey,
+            emptyErrorMessage = "Empty Japanese token gloss response",
+        ).map { result ->
+            LiteralGlossFormatter.parseNumberedBatchTranslations(result.content, keys)
+        }
     }
 
     private fun executeChatCompletion(

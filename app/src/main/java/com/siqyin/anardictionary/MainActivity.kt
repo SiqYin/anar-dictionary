@@ -1,6 +1,7 @@
 package com.siqyin.anardictionary
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -69,7 +71,10 @@ import com.siqyin.anardictionary.data.translate.TranslateLanguageState
 import com.siqyin.anardictionary.data.translate.TranslationResult
 import com.siqyin.anardictionary.data.update.SemVerComparator
 import com.siqyin.anardictionary.data.update.UpdateInfo
+import com.siqyin.anardictionary.ui.AppLocaleState
+import com.siqyin.anardictionary.ui.LocalAppLocaleState
 import com.siqyin.anardictionary.ui.LocaleHelper
+import com.siqyin.anardictionary.ui.WithAppLocale
 import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
 import com.siqyin.anardictionary.ui.screens.AffixDetailScreen
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
@@ -97,7 +102,18 @@ class MainActivity : ComponentActivity() {
             val localizedContext = remember(baseContext, resolvedLocale) {
                 LocaleHelper.wrapContext(baseContext, resolvedLocale)
             }
+            val localizedConfig = remember(localizedContext) {
+                Configuration(localizedContext.resources.configuration)
+            }
             val layoutDirection = if (resolvedLocale.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+            val appLocaleState = remember(resolvedLocale, localizedContext, localizedConfig, layoutDirection) {
+                AppLocaleState(
+                    resolved = resolvedLocale,
+                    context = localizedContext,
+                    configuration = localizedConfig,
+                    layoutDirection = layoutDirection,
+                )
+            }
             val darkTheme = when (prefs.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -120,7 +136,9 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(
+                LocalAppLocaleState provides appLocaleState,
                 LocalContext provides localizedContext,
+                LocalConfiguration provides localizedConfig,
                 LocalLayoutDirection provides layoutDirection,
             ) {
                 AnarDictionaryTheme(
@@ -355,24 +373,26 @@ private fun AnarRootApp(
                                     expanded = showThemeMenu,
                                     onDismissRequest = { showThemeMenu = false },
                                 ) {
-                                    listOf(
-                                        Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Outlined.BrightnessAuto),
-                                        Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Outlined.LightMode),
-                                        Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Outlined.DarkMode),
-                                    ).forEach { (mode, labelRes, icon) ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(labelRes)) },
-                                            leadingIcon = { Icon(icon, contentDescription = null) },
-                                            trailingIcon = {
-                                                if (prefs.themeMode == mode) {
-                                                    Icon(Icons.Default.Check, contentDescription = null)
-                                                }
-                                            },
-                                            onClick = {
-                                                showThemeMenu = false
-                                                scope.launch { app.preferencesRepository.setThemeMode(mode) }
-                                            },
-                                        )
+                                    WithAppLocale {
+                                        listOf(
+                                            Triple(ThemeMode.SYSTEM, R.string.theme_system, Icons.Outlined.BrightnessAuto),
+                                            Triple(ThemeMode.LIGHT, R.string.theme_light, Icons.Outlined.LightMode),
+                                            Triple(ThemeMode.DARK, R.string.theme_dark, Icons.Outlined.DarkMode),
+                                        ).forEach { (mode, labelRes, icon) ->
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(labelRes)) },
+                                                leadingIcon = { Icon(icon, contentDescription = null) },
+                                                trailingIcon = {
+                                                    if (prefs.themeMode == mode) {
+                                                        Icon(Icons.Default.Check, contentDescription = null)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    showThemeMenu = false
+                                                    scope.launch { app.preferencesRepository.setThemeMode(mode) }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -495,8 +515,37 @@ private fun AnarRootApp(
                                 onLookupToken = { tok ->
                                     app.dictionaryRepository.lookupWordToken(tok)
                                 },
-                                onBuildLiteralBreakdown = { phrase, isTrad ->
-                                    app.dictionaryRepository.buildLiteralBreakdown(phrase, isTrad)
+                                onBuildLiteralBreakdown = { phrase, tag ->
+                                    app.dictionaryRepository.buildLiteralBreakdown(phrase, tag)
+                                },
+                                onEnrichJapaneseLiteralBreakdown = { items ->
+                                    val missing = items.filter { it.needsOnlineJa }
+                                    if (missing.isEmpty()) {
+                                        items
+                                    } else {
+                                        val requestTokens = missing.map {
+                                            Triple(it.lemmaArabic, it.sourceZhSc, it.sourceEn)
+                                        }.distinctBy { it.first }
+                                        val translated = app.translateClient.translateLiteralTokensToJapanese(
+                                            tokens = requestTokens,
+                                            apiBaseUrl = prefs.translateApiBaseUrl,
+                                            model = prefs.translateModel,
+                                            apiKey = prefs.translateApiKey,
+                                        ).getOrNull().orEmpty()
+                                        if (translated.isNotEmpty()) {
+                                            app.dictionaryRepository.saveCachedJaTokenGlosses(translated)
+                                            items.map { item ->
+                                                val ja = translated[item.lemmaArabic] ?: translated[item.tokenArabic]
+                                                if (!ja.isNullOrBlank()) {
+                                                    item.copy(gloss = ja, needsOnlineJa = false)
+                                                } else {
+                                                    item
+                                                }
+                                            }
+                                        } else {
+                                            items
+                                        }
+                                    }
                                 },
                                 onAnalyzePhraseTokens = { phrase ->
                                     app.dictionaryRepository.analyzePhraseTokens(phrase)

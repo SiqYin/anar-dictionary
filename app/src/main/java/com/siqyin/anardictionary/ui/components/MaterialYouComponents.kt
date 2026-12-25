@@ -71,6 +71,7 @@ import com.siqyin.anardictionary.data.prefs.UyghurDisplayMode
 import com.siqyin.anardictionary.data.repository.DictEntry
 import com.siqyin.anardictionary.data.repository.WordTokenLookup
 import com.siqyin.anardictionary.data.update.UpdateInfo
+import com.siqyin.anardictionary.ui.WithAppLocale
 
 /**
  * Colorblind-friendly, high-contrast colors for Uyghur morpheme roles.
@@ -318,66 +319,76 @@ fun AffixGrammarPopover(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
         icon = {
-            Surface(shape = CircleShape, color = bg) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = fg,
-                    modifier = Modifier.padding(10.dp).size(22.dp),
-                )
+            WithAppLocale {
+                Surface(shape = CircleShape, color = bg) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = fg,
+                        modifier = Modifier.padding(10.dp).size(22.dp),
+                    )
+                }
             }
         },
         title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Surface(shape = RoundedCornerShape(10.dp), color = bg) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = if (part.role == MorphemeRole.STEM) part.arabic else "−${part.arabic}",
-                            color = fg,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Rtl),
-                        )
-                        Text(
-                            text = part.latin,
-                            color = fg,
-                            fontWeight = FontWeight.Medium,
-                            style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
-                        )
+            WithAppLocale {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = bg) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (part.role == MorphemeRole.STEM) part.arabic else "−${part.arabic}",
+                                color = fg,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Rtl),
+                            )
+                            Text(
+                                text = part.latin,
+                                color = fg,
+                                fontWeight = FontWeight.Medium,
+                                style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr),
+                            )
+                        }
                     }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
             }
         },
         text = {
-            Text(
-                text = detail,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            WithAppLocale {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
         dismissButton = if (fullGuide != null && onOpenFullGuide != null) {
             {
-                TextButton(onClick = { onOpenFullGuide(fullGuide) }) {
-                    Text(stringResource(R.string.affix_view_full_guide))
+                WithAppLocale {
+                    TextButton(onClick = { onOpenFullGuide(fullGuide) }) {
+                        Text(stringResource(R.string.affix_view_full_guide))
+                    }
                 }
             }
         } else {
             null
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
+            WithAppLocale {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.close))
+                }
             }
         },
     )
@@ -391,109 +402,132 @@ fun MiniWordPopupDialog(
     lookup: WordTokenLookup,
     displayMode: UyghurDisplayMode,
     useTraditionalChinese: Boolean,
+    localeTag: String,
     onDismiss: () -> Unit,
     onAffixClick: (MorphemePart) -> Unit,
     onOpenEntry: (DictEntry) -> Unit,
 ) {
+    val preferEnglish = localeTag == "en" || localeTag == "ja"
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(26.dp),
         title = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (displayMode != UyghurDisplayMode.LATIN_ONLY) {
-                    Text(
-                        text = lookup.cleanArabic,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Rtl),
-                    )
-                }
-                if (displayMode != UyghurDisplayMode.ARABIC_ONLY) {
-                    Text(
-                        text = lookup.cleanLatin,
-                        style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
+            WithAppLocale {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (displayMode != UyghurDisplayMode.LATIN_ONLY) {
+                        Text(
+                            text = lookup.cleanArabic,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.headlineSmall.copy(textDirection = TextDirection.Rtl),
+                        )
+                    }
+                    if (displayMode != UyghurDisplayMode.ARABIC_ONLY) {
+                        Text(
+                            text = lookup.cleanLatin,
+                            style = MaterialTheme.typography.titleSmall.copy(textDirection = TextDirection.Ltr),
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 360.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                val analysis = lookup.analysis
-                if (analysis != null && analysis.parts.size > 1) {
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+            WithAppLocale {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val analysis = lookup.analysis
+                    if (analysis != null && analysis.parts.size > 1) {
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)),
                         ) {
-                            Text(
-                                text = stringResource(R.string.morph_tap_hint),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            MorphemeColoredRow(
-                                parts = analysis.parts,
-                                displayMode = displayMode,
-                                onAffixClick = onAffixClick,
-                                compact = true,
-                            )
-                        }
-                    }
-                }
-
-                if (lookup.entries.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.no_results),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    lookup.entries.take(5).forEachIndexed { idx, entry ->
-                        if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-                        val zhTitle = if (useTraditionalChinese) entry.zhTc else entry.zhSc
-                        val bodyText = if (useTraditionalChinese) entry.bodyTc else entry.bodySc
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onOpenEntry(entry) }
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = zhTitle,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
+                                    text = stringResource(R.string.morph_tap_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Text(
-                                    text = entry.ug,
-                                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Rtl),
-                                    color = MaterialTheme.colorScheme.primary,
+                                MorphemeColoredRow(
+                                    parts = analysis.parts,
+                                    displayMode = displayMode,
+                                    onAffixClick = onAffixClick,
+                                    compact = true,
                                 )
                             }
-                            if (bodyText.isNotBlank() && bodyText != zhTitle) {
-                                Text(
-                                    text = bodyText,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                        }
+                    }
+
+                    if (lookup.entries.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.no_results),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        lookup.entries.take(5).forEachIndexed { idx, entry ->
+                            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                            val zhTitle = if (useTraditionalChinese) entry.zhTc else entry.zhSc
+                            val bodyText = if (useTraditionalChinese) entry.bodyTc else entry.bodySc
+                            val primaryTitle = if (preferEnglish && entry.en.isNotBlank()) entry.en else zhTitle
+                            val secondaryLine = when {
+                                preferEnglish && entry.en.isNotBlank() -> zhTitle
+                                entry.en.isNotBlank() -> entry.en
+                                bodyText.isNotBlank() && bodyText != zhTitle -> bodyText
+                                else -> ""
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onOpenEntry(entry) }
+                                    .padding(vertical = 6.dp, horizontal = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = primaryTitle,
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            textDirection = if (preferEnglish && entry.en.isNotBlank()) TextDirection.Ltr else TextDirection.Content,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = entry.ug,
+                                        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Rtl),
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                if (secondaryLine.isNotBlank() && secondaryLine != primaryTitle) {
+                                    Text(
+                                        text = secondaryLine,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            textDirection = if (!preferEnglish && entry.en.isNotBlank()) TextDirection.Ltr else TextDirection.Content,
+                                        ),
+                                        color = if (entry.en.isNotBlank() && !preferEnglish) {
+                                            MaterialTheme.colorScheme.tertiary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
                         }
                     }
@@ -501,16 +535,20 @@ fun MiniWordPopupDialog(
             }
         },
         confirmButton = {
-            val first = lookup.entries.firstOrNull()
-            if (first != null) {
-                TextButton(onClick = { onOpenEntry(first) }) {
-                    Text(stringResource(R.string.lookup_full_entry))
+            WithAppLocale {
+                val first = lookup.entries.firstOrNull()
+                if (first != null) {
+                    TextButton(onClick = { onOpenEntry(first) }) {
+                        Text(stringResource(R.string.lookup_full_entry))
+                    }
                 }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.close))
+            WithAppLocale {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.close))
+                }
             }
         },
     )
@@ -529,67 +567,77 @@ fun UpdateAvailableDialog(
         onDismissRequest = onSkipThisVersion,
         shape = RoundedCornerShape(26.dp),
         icon = {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.SystemUpdate,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(12.dp).size(24.dp),
-                )
+            WithAppLocale {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.SystemUpdate,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(12.dp).size(24.dp),
+                    )
+                }
             }
         },
         title = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = stringResource(R.string.update_available_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                ) {
+            WithAppLocale {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = info.tagName,
-                        style = MaterialTheme.typography.labelLarge,
+                        text = stringResource(R.string.update_available_title),
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+                        textAlign = TextAlign.Center,
                     )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                    ) {
+                        Text(
+                            text = info.tagName,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+                        )
+                    }
                 }
             }
         },
         text = {
             if (info.notes.isNotBlank()) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 220.dp)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Text(
-                        text = info.notes,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                WithAppLocale {
+                    Column(
+                        modifier = Modifier
+                            .heightIn(max = 220.dp)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        Text(
+                            text = info.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = onUpdateNow,
-                shape = RoundedCornerShape(999.dp),
-            ) {
-                Text(stringResource(R.string.update_now))
+            WithAppLocale {
+                Button(
+                    onClick = onUpdateNow,
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text(stringResource(R.string.update_now))
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onSkipThisVersion) {
-                Text(stringResource(R.string.update_skip))
+            WithAppLocale {
+                TextButton(onClick = onSkipThisVersion) {
+                    Text(stringResource(R.string.update_skip))
+                }
             }
         },
     )

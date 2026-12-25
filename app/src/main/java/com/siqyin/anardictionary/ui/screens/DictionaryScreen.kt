@@ -110,6 +110,7 @@ import com.siqyin.anardictionary.data.repository.LiteralTokenGloss
 import com.siqyin.anardictionary.data.repository.MorphSearchMatch
 import com.siqyin.anardictionary.data.repository.SearchResponse
 import com.siqyin.anardictionary.data.repository.WordTokenLookup
+import com.siqyin.anardictionary.ui.WithAppLocale
 import com.siqyin.anardictionary.ui.components.AffixGrammarPopover
 import com.siqyin.anardictionary.ui.components.MiniWordPopupDialog
 import com.siqyin.anardictionary.ui.components.MorphemeColoredRow
@@ -143,7 +144,8 @@ fun DictionaryScreen(
     onSendToTranslate: (String, Boolean) -> Unit,
     onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
     onLookupToken: suspend (token: String) -> WordTokenLookup,
-    onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onBuildLiteralBreakdown: suspend (ugPhrase: String, localeTag: String) -> List<LiteralTokenGloss>,
+    onEnrichJapaneseLiteralBreakdown: suspend (List<LiteralTokenGloss>) -> List<LiteralTokenGloss>,
     onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
     onInspectEntryMorphology: suspend (DictEntry) -> EntryMorphologyState,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
@@ -511,41 +513,44 @@ fun DictionaryScreen(
             sheetState = sheetState,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
-            EntryDetailSheet(
-                entry = detail,
-                displayMode = uyghurDisplayMode,
-                useTraditionalChinese = useTraditionalChinese,
-                localeTag = localeTag,
-                isFavorite = detail.id in favoriteIds,
-                onToggleFavorite = { onToggleFavorite(detail) },
-                onCopy = { txt ->
-                    clipboard.setText(AnnotatedString(txt))
-                    onNotify(copiedMsg)
-                },
-                onSendToConverter = {
-                    selectedEntry = null
-                    onSendToConverter(detail.ug)
-                },
-                onSendToTranslate = {
-                    selectedEntry = null
-                    val text = if (detail.dir == 0) detail.ug else {
-                        if (useTraditionalChinese) detail.zhTc else detail.zhSc
-                    }
-                    onSendToTranslate(text, detail.dir == 0)
-                },
-                onAffixClick = { activeAffix = it },
-                onWordTokenClick = { token ->
-                    scope.launch {
-                        activeWordPopup = onLookupToken(token)
-                    }
-                },
-                onLoadCulturalNote = onLoadCulturalNote,
-                onBuildLiteralBreakdown = onBuildLiteralBreakdown,
-                onAnalyzePhraseTokens = onAnalyzePhraseTokens,
-                onInspectEntryMorphology = onInspectEntryMorphology,
-                onGetCachedAiExplanation = onGetCachedAiExplanation,
-                onGenerateAiExplanation = onGenerateAiExplanation,
-            )
+            WithAppLocale {
+                EntryDetailSheet(
+                    entry = detail,
+                    displayMode = uyghurDisplayMode,
+                    useTraditionalChinese = useTraditionalChinese,
+                    localeTag = localeTag,
+                    isFavorite = detail.id in favoriteIds,
+                    onToggleFavorite = { onToggleFavorite(detail) },
+                    onCopy = { txt ->
+                        clipboard.setText(AnnotatedString(txt))
+                        onNotify(copiedMsg)
+                    },
+                    onSendToConverter = {
+                        selectedEntry = null
+                        onSendToConverter(detail.ug)
+                    },
+                    onSendToTranslate = {
+                        selectedEntry = null
+                        val text = if (detail.dir == 0) detail.ug else {
+                            if (useTraditionalChinese) detail.zhTc else detail.zhSc
+                        }
+                        onSendToTranslate(text, detail.dir == 0)
+                    },
+                    onAffixClick = { activeAffix = it },
+                    onWordTokenClick = { token ->
+                        scope.launch {
+                            activeWordPopup = onLookupToken(token)
+                        }
+                    },
+                    onLoadCulturalNote = onLoadCulturalNote,
+                    onBuildLiteralBreakdown = onBuildLiteralBreakdown,
+                    onEnrichJapaneseLiteralBreakdown = onEnrichJapaneseLiteralBreakdown,
+                    onAnalyzePhraseTokens = onAnalyzePhraseTokens,
+                    onInspectEntryMorphology = onInspectEntryMorphology,
+                    onGetCachedAiExplanation = onGetCachedAiExplanation,
+                    onGenerateAiExplanation = onGenerateAiExplanation,
+                )
+            }
         }
     }
 
@@ -556,6 +561,7 @@ fun DictionaryScreen(
             lookup = wordPopup,
             displayMode = uyghurDisplayMode,
             useTraditionalChinese = useTraditionalChinese,
+            localeTag = localeTag,
             onDismiss = { activeWordPopup = null },
             onAffixClick = { activeAffix = it },
             onOpenEntry = { target ->
@@ -970,7 +976,8 @@ private fun EntryDetailSheet(
     onAffixClick: (MorphemePart) -> Unit,
     onWordTokenClick: (String) -> Unit,
     onLoadCulturalNote: suspend (noteKey: String, localeTag: String) -> String?,
-    onBuildLiteralBreakdown: suspend (ugPhrase: String, useTraditionalChinese: Boolean) -> List<LiteralTokenGloss>,
+    onBuildLiteralBreakdown: suspend (ugPhrase: String, localeTag: String) -> List<LiteralTokenGloss>,
+    onEnrichJapaneseLiteralBreakdown: suspend (List<LiteralTokenGloss>) -> List<LiteralTokenGloss>,
     onAnalyzePhraseTokens: suspend (ugPhrase: String) -> Map<String, MorphAnalysis?>,
     onInspectEntryMorphology: suspend (DictEntry) -> EntryMorphologyState,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
@@ -1017,10 +1024,10 @@ private fun EntryDetailSheet(
     var insightExpanded by remember(entry.id) { mutableStateOf(entry.noteKey.isNotEmpty()) }
     var inflectionExpanded by remember(entry.id) { mutableStateOf(false) }
     var culturalNote by remember(entry.id, localeTag) { mutableStateOf<String?>(null) }
-    var literalBreakdown by remember(entry.id, useTraditionalChinese) { mutableStateOf<List<LiteralTokenGloss>>(emptyList()) }
+    var literalBreakdown by remember(entry.id, localeTag) { mutableStateOf<List<LiteralTokenGloss>>(emptyList()) }
     var aiExplanation by remember(entry.id, localeTag) { mutableStateOf<String?>(null) }
-    var isLoadingAi by remember(entry.id) { mutableStateOf(false) }
-    var aiError by remember(entry.id) { mutableStateOf<String?>(null) }
+    var isLoadingAi by remember(entry.id, localeTag) { mutableStateOf(false) }
+    var aiError by remember(entry.id, localeTag) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(entry.id, localeTag) {
         if (entry.noteKey.isNotEmpty()) {
@@ -1028,7 +1035,11 @@ private fun EntryDetailSheet(
         }
         if (isMultiWord) {
             tokenAnalyses = onAnalyzePhraseTokens(entry.ug)
-            literalBreakdown = onBuildLiteralBreakdown(entry.ug, useTraditionalChinese)
+            val initial = onBuildLiteralBreakdown(entry.ug, localeTag)
+            literalBreakdown = initial
+            if (localeTag == "ja" && initial.any { it.needsOnlineJa }) {
+                literalBreakdown = onEnrichJapaneseLiteralBreakdown(initial)
+            }
         } else {
             morphState = onInspectEntryMorphology(entry)
         }
@@ -1362,14 +1373,27 @@ private fun EntryDetailSheet(
                                         ) {
                                             Text(
                                                 text = if (tok.gloss.isNotBlank()) tok.gloss else "—",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    textDirection = if (localeTag == "ug") TextDirection.Rtl else TextDirection.Content,
+                                                ),
                                                 fontWeight = FontWeight.Medium,
                                                 modifier = Modifier.weight(1f),
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
+                                            val tokenDisplay = when (displayMode) {
+                                                UyghurDisplayMode.ARABIC_ONLY -> tok.tokenArabic
+                                                UyghurDisplayMode.LATIN_ONLY -> tok.tokenLatin
+                                                UyghurDisplayMode.BOTH -> "${tok.tokenArabic} (${tok.tokenLatin})"
+                                            }
                                             Text(
-                                                text = "${tok.tokenArabic} (${tok.tokenLatin})",
-                                                style = MaterialTheme.typography.bodySmall,
+                                                text = tokenDisplay,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    textDirection = if (displayMode == UyghurDisplayMode.ARABIC_ONLY) {
+                                                        TextDirection.Rtl
+                                                    } else {
+                                                        TextDirection.Ltr
+                                                    },
+                                                ),
                                                 color = MaterialTheme.colorScheme.primary,
                                             )
                                         }
