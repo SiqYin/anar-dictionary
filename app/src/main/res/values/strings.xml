@@ -200,4 +200,16 @@
     <string name="inflected_form_banner">Already inflected surface form</string>
     <string name="inflected_base_lemma">Base lemma: %1$s</string>
     <string name="inflection_table_for_lemma">Inflection table for lemma “%1$s”</string>
+    <string name="translate_analyze_button">Analyze Translation</string>
+    <string name="translate_analyze_hide">Hide Analysis</string>
+    <string name="translate_analyzing">Analyzing translation…</string>
+    <string name="translate_analysis_title">Translation Breakdown &amp; Grammar</string>
+    <string name="translate_analysis_sentence_overview">Color-Coded Sentence</string>
+    <string name="translate_analysis_root_label">Root / Lemma</string>
+    <string name="translate_analysis_base_word">Base word (uninflected)</string>
+    <string name="translate_analysis_tap_hint">Tap any colored suffix for grammar details, or tap a word to look it up</string>
+    <string name="translate_analysis_role_stem">Stem</string>
+    <string name="translate_analysis_ai_syntax">AI Sentence Structure Note</string>
+    <string name="translate_analysis_ai_loading">Analyzing sentence syntax…</string>
+    <string name="translate_analysis_empty">No analyzable Uyghur words found</string>
 </resources>

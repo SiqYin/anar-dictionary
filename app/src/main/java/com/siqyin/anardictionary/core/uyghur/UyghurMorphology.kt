@@ -121,7 +121,7 @@ object UyghurMorphology {
         SuffixRule("مىز", MorphemeRole.PERSON, "pers_1pl"),
         SuffixRule("دۇ", MorphemeRole.PERSON, "pers_3"),
         SuffixRule("سىلەر", MorphemeRole.PERSON, "pers_2pl"),
-        SuffixRule("سىز", MorphemeRole.PERSON, "pers_2sg"),
+        SuffixRule("سىز", MorphemeRole.PERSON, "pers_2pol"),
     )
 
     private val CONT_MARKERS = listOf("ىۋاتى", "ۇۋاتى", "ۈۋاتى", "ۋاتى")
@@ -294,8 +294,38 @@ object UyghurMorphology {
         val nominal = tryPeelNominalCandidates(word)
         val verbal = tryPeelVerbalCandidates(word)
 
+        // Trailing interrogative particle `-مۇ` (still strictly gated by Root Shield & lexicon POS in analyzeVerified)
+        val muCandidates = mutableListOf<MorphAnalysis>()
+        if (word.endsWith("مۇ") && word.length >= 4) {
+            val base = word.removeSuffix("مۇ")
+            val muPart = mp("مۇ", MorphemeRole.PARTICIPLE, "particle_mu")
+            // 1. Direct stem + -مۇ (e.g. `ياخشىمۇ`, `بۇمۇ`, `ئۇمۇ`, `بارمۇ`, `يوقمۇ`)
+            muCandidates.add(
+                MorphAnalysis(
+                    original = word,
+                    stemArabic = base,
+                    stemLatin = UyghurScriptConverter.arabicToLatin(base),
+                    parts = listOf(mp(base, MorphemeRole.STEM, "stem"), muPart),
+                    candidateLemmas = buildStemCandidates(base, isVerb = false),
+                    requiredStemPos = setOf("noun", "pronoun", "adj", "adv", "verb"),
+                )
+            )
+            // 2. Inflected nominal/verbal form + -مۇ (e.g. `كەلدىڭىزمۇ`, `مەكتەپتىمۇ`)
+            val innerIrregular = IRREGULAR_LOOKUP[base]
+            val innerNominal = tryPeelNominalCandidates(base)
+            val innerVerbal = tryPeelVerbalCandidates(base)
+            for (inner in listOfNotNull(innerIrregular) + innerNominal + innerVerbal) {
+                muCandidates.add(
+                    inner.copy(
+                        original = word,
+                        parts = inner.parts + muPart,
+                    )
+                )
+            }
+        }
+
         val seenParts = HashSet<List<MorphemePart>>()
-        for (a in results + nominal + verbal) {
+        for (a in results + nominal + verbal + muCandidates) {
             if (seenParts.add(a.parts)) {
                 if (a !in results) results.add(a)
             }
@@ -503,8 +533,10 @@ object UyghurMorphology {
             }
         }
 
-        // Template B: Definite Past (`دى/تى/دۇ/دۈ/تۇ/تۈ` + optional `م/ڭ/ق/ك`)
+        // Template B: Definite Past (`دى/تى/دۇ/دۈ/تۇ/تۈ` + optional `م/ڭ/ڭىز/ڭلار/ق/ك`)
         val pastEndings: List<Pair<String, MorphemePart?>> = listOf(
+            "ڭلار" to mp("ڭلار", MorphemeRole.PERSON, "pers_2pl"),
+            "ڭىز" to mp("ڭىز", MorphemeRole.PERSON, "pers_2pol"),
             "م" to mp("م", MorphemeRole.PERSON, "pers_1sg"),
             "ڭ" to mp("ڭ", MorphemeRole.PERSON, "pers_2sg"),
             "ق" to mp("ق", MorphemeRole.PERSON, "pers_1pl"),
@@ -521,6 +553,7 @@ object UyghurMorphology {
                 // Person-tense compatibility
                 if (pEnd == "ق" && tm !in setOf("دۇ", "تۇ")) continue
                 if (pEnd == "ك" && tm !in setOf("دۈ", "تۈ")) continue
+                if ((pEnd == "ڭىز" || pEnd == "ڭلار") && tm !in setOf("دى", "تى")) continue
                 if (pEnd.isEmpty() && tm !in setOf("دى", "تى")) continue
                 // Voicing assimilation
                 val tmVl = tm.startsWith('ت')
@@ -563,6 +596,64 @@ object UyghurMorphology {
             }
             if (ok) {
                 emitVerb(stem, listOf(mp(vn, MorphemeRole.DERIVATIONAL, "verbal_noun")))
+            }
+        }
+
+        // Template E: Conditional Mood (`سا/سە` + optional person ending + optional negation)
+        val condEndings: List<Pair<String, MorphemePart?>> = listOf(
+            "ڭلار" to mp("ڭلار", MorphemeRole.PERSON, "pers_2pl"),
+            "ڭىز" to mp("ڭىز", MorphemeRole.PERSON, "pers_2pol"),
+            "م" to mp("م", MorphemeRole.PERSON, "pers_1sg"),
+            "ڭ" to mp("ڭ", MorphemeRole.PERSON, "pers_2sg"),
+            "ق" to mp("ق", MorphemeRole.PERSON, "pers_1pl"),
+            "ك" to mp("ك", MorphemeRole.PERSON, "pers_1pl"),
+            "" to null,
+        )
+        for ((cEnd, cPart) in condEndings) {
+            if (cEnd.isNotEmpty() && !word.endsWith(cEnd)) continue
+            val beforeC = word.removeSuffix(cEnd)
+            for (cm in listOf("سا", "سە")) {
+                if (!beforeC.endsWith(cm)) continue
+                val stem = beforeC.removeSuffix(cm)
+                if (stem.length < 2) continue
+                val isBack = cm == "سا"
+                if (isBack != isBackHarmony(stem)) continue
+                if (cEnd == "ق" && !isBack) continue
+                if (cEnd == "ك" && isBack) continue
+                val sfxList = listOfNotNull(mp(cm, MorphemeRole.TENSE, "mood_cond"), cPart)
+                tryWithOptionalNeg(stem, sfxList)
+            }
+        }
+
+        // Template F: Converb (`ىپ/ۇپ/ۈپ` after consonant, `پ` after vowel)
+        for (cv in listOf("ىپ", "ۇپ", "ۈپ", "پ")) {
+            if (!word.endsWith(cv)) continue
+            val stem = word.removeSuffix(cv)
+            if (stem.length < 2) continue
+            val ok = when (cv) {
+                "پ" -> endsWithVowel(stem)
+                "ۇپ" -> !endsWithVowel(stem) && lastVowel(stem) in ROUNDED_BACK
+                "ۈپ" -> !endsWithVowel(stem) && lastVowel(stem) in ROUNDED_FRONT
+                "ىپ" -> !endsWithVowel(stem)
+                else -> false
+            }
+            if (ok) {
+                emitVerb(stem, listOf(mp(cv, MorphemeRole.PARTICIPLE, "converb_ip")))
+            }
+        }
+
+        // Template G: Present-Future Participle (`ايدىغان`/`ەيدىغان` after consonant, `يدىغان` after vowel, `ىدىغان` after consonant)
+        for (pp in listOf("مايدىغان", "مەيدىغان", "ايدىغان", "ەيدىغان", "ىدىغان", "يدىغان")) {
+            if (!word.endsWith(pp)) continue
+            val stem = word.removeSuffix(pp)
+            if (stem.length < 2) continue
+            when (pp) {
+                "مايدىغان" -> emitVerb(stem, listOf(mp("ما", MorphemeRole.NEGATION, "neg"), mp("يدىغان", MorphemeRole.PARTICIPLE, "part_pres")))
+                "مەيدىغان" -> emitVerb(stem, listOf(mp("مە", MorphemeRole.NEGATION, "neg"), mp("يدىغان", MorphemeRole.PARTICIPLE, "part_pres")))
+                "ايدىغان" -> if (!endsWithVowel(stem) && isBackHarmony(stem)) emitVerb(stem, listOf(mp(pp, MorphemeRole.PARTICIPLE, "part_pres")))
+                "ەيدىغان" -> if (!endsWithVowel(stem) && !isBackHarmony(stem)) emitVerb(stem, listOf(mp(pp, MorphemeRole.PARTICIPLE, "part_pres")))
+                "يدىغان" -> if (endsWithVowel(stem)) emitVerb(stem, listOf(mp(pp, MorphemeRole.PARTICIPLE, "part_pres")))
+                "ىدىغان" -> if (!endsWithVowel(stem)) emitVerb(stem, listOf(mp(pp, MorphemeRole.PARTICIPLE, "part_pres")))
             }
         }
 

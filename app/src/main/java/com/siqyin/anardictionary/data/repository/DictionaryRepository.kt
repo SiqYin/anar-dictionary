@@ -8,7 +8,9 @@ import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.LiteralGlossFormatter
 import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
+import com.siqyin.anardictionary.core.uyghur.MorphemeGlossary
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
+import com.siqyin.anardictionary.core.uyghur.MorphemeRole
 import com.siqyin.anardictionary.core.uyghur.UyghurAffixCatalog
 import com.siqyin.anardictionary.core.uyghur.UyghurMorphology
 import com.siqyin.anardictionary.core.uyghur.UyghurPhonetics
@@ -75,6 +77,36 @@ data class LiteralTokenGloss(
     val sourceZhSc: String = "",
     val sourceEn: String = "",
     val needsOnlineJa: Boolean = false,
+)
+
+data class AnalyzedAffixDetail(
+    val part: MorphemePart,
+    val title: String,
+    val detail: String,
+)
+
+data class TranslationWordAnalysis(
+    val index: Int,
+    val rawToken: String,
+    val cleanArabic: String,
+    val cleanLatin: String,
+    val lemmaArabic: String,
+    val lemmaLatin: String,
+    val pos: String,
+    val ipa: String,
+    val gloss: String,
+    val secondaryGloss: String,
+    val parts: List<MorphemePart>,
+    val affixDetails: List<AnalyzedAffixDetail>,
+    val sourceZhSc: String = "",
+    val sourceEn: String = "",
+    val needsOnlineJa: Boolean = false,
+)
+
+data class TranslationAnalysisResult(
+    val sourceArabic: String,
+    val sourceLatin: String,
+    val words: List<TranslationWordAnalysis>,
 )
 
 data class SearchResponse(
@@ -542,6 +574,133 @@ class DictionaryRepository(context: Context) {
                 }
             }
         }
+
+    /**
+     * Sentence-order morphological and lexical analyzer for Uyghur translation outputs.
+     * Strictly uses 3-Gate lexicon-verified analysis (`analyzeTokenVerified`) so base roots
+     * are never mechanically sliced.
+     */
+    suspend fun analyzeUyghurTranslation(
+        uyghurArabic: String,
+        localeTag: String,
+    ): TranslationAnalysisResult = withContext(Dispatchers.IO) {
+        val normSentence = UyghurScriptConverter.normalizeArabic(uyghurArabic.trim())
+        val latSentence = UyghurScriptConverter.arabicToLatin(normSentence)
+        val rawTokens = normSentence.split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(60)
+        if (rawTokens.isEmpty()) {
+            return@withContext TranslationAnalysisResult(normSentence, latSentence, emptyList())
+        }
+
+        val db = dictDbHelper.ensureReady()
+        val cc = getChineseConverter()
+        val words = mutableListOf<TranslationWordAnalysis>()
+        var wordIdx = 0
+
+        for (rawTok in rawTokens) {
+            val cleaned = cleanWordToken(rawTok)
+            if (cleaned.isEmpty()) continue
+            // Skip purely numeric or punctuation tokens
+            if (cleaned.all { it.isDigit() || !it.isLetterOrDigit() }) continue
+
+            val ar = UyghurScriptConverter.normalizeArabic(cleaned)
+            val lat = UyghurScriptConverter.arabicToLatin(ar)
+            val verified = analyzeTokenVerified(db, ar)
+
+            // Look up exact surface entry
+            val exactList = mutableListOf<DictEntry>()
+            collect(
+                db, HashSet(), exactList, 3, cc,
+                "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
+                arrayOf(ar),
+            )
+            val exactEntry = exactList.firstOrNull()
+
+            // When inflected, also look up the verified lemma so we always show the root's meaning & POS
+            val lemmaAr = verified?.second ?: ar
+            val lemmaEntry = if (verified != null && lemmaAr != ar) {
+                val lList = mutableListOf<DictEntry>()
+                collect(
+                    db, HashSet(), lList, 3, cc,
+                    "SELECT $ENTRY_COLS FROM entries WHERE ug = ? ORDER BY rank_score ASC, dir ASC LIMIT 3",
+                    arrayOf(lemmaAr),
+                )
+                lList.firstOrNull()
+            } else {
+                null
+            }
+
+            // Prefer lemma entry for base-word meaning/POS when the surface form is inflected
+            val primaryEntry = if (verified != null && lemmaEntry != null) lemmaEntry else (exactEntry ?: lemmaEntry)
+            val pos = primaryEntry?.pos.orEmpty().ifBlank { lookupLexiconPos(db, lemmaAr).orEmpty() }
+            val zhSc = primaryEntry?.zhSc.orEmpty()
+            val zhTc = primaryEntry?.zhTc.orEmpty()
+            val en = primaryEntry?.en.orEmpty()
+
+            val cachedJa = if (localeTag == "ja") {
+                userDbHelper.getCachedExplanation("tok_ja:$lemmaAr", "ja")
+                    ?: if (lemmaAr != ar) userDbHelper.getCachedExplanation("tok_ja:$ar", "ja") else null
+            } else {
+                null
+            }
+
+            val formatted = LiteralGlossFormatter.format(
+                localeTag = localeTag,
+                tokenArabic = ar,
+                tokenLatin = lat,
+                lemmaArabic = lemmaAr,
+                zhSc = zhSc,
+                zhTc = zhTc,
+                en = en,
+                pos = pos,
+                analysis = verified?.first,
+                cachedJaGloss = cachedJa,
+            )
+
+            val secondaryGloss = when (localeTag) {
+                "zh-Hans", "zh-Hant" -> LiteralGlossFormatter.trimClean(en, 40)
+                "en" -> LiteralGlossFormatter.trimClean(zhSc, 28)
+                "ug", "ug-Latn" -> LiteralGlossFormatter.trimClean(en, 36)
+                else -> ""
+            }
+
+            val parts = if (verified != null && verified.first.parts.size > 1) {
+                verified.first.parts
+            } else {
+                listOf(MorphemePart(ar, lat, MorphemeRole.STEM, "stem"))
+            }
+            val affixDetails = parts.filter { it.role != MorphemeRole.STEM }.map { p ->
+                AnalyzedAffixDetail(
+                    part = p,
+                    title = MorphemeGlossary.titleFor(p.tagId, localeTag),
+                    detail = MorphemeGlossary.detailFor(p.tagId, localeTag),
+                )
+            }
+
+            words.add(
+                TranslationWordAnalysis(
+                    index = wordIdx++,
+                    rawToken = rawTok,
+                    cleanArabic = ar,
+                    cleanLatin = lat,
+                    lemmaArabic = lemmaAr,
+                    lemmaLatin = UyghurScriptConverter.arabicToLatin(lemmaAr),
+                    pos = pos,
+                    ipa = UyghurPhonetics.toIpa(ar),
+                    gloss = formatted.gloss,
+                    secondaryGloss = secondaryGloss,
+                    parts = parts,
+                    affixDetails = affixDetails,
+                    sourceZhSc = zhSc,
+                    sourceEn = en,
+                    needsOnlineJa = formatted.needsOnlineJa,
+                )
+            )
+        }
+
+        TranslationAnalysisResult(normSentence, latSentence, words)
+    }
 
     private fun hasExactUg(db: SQLiteDatabase, ug: String): Boolean {
         return db.rawQuery("SELECT 1 FROM entries WHERE ug = ? LIMIT 1", arrayOf(ug))

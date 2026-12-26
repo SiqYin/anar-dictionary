@@ -227,9 +227,51 @@ class UyghurMorphologyTest {
     }
 
     @Test
+    fun sentenceLevelVerbalAndParticleInflectionsResolveCleanly() {
+        val politePast = verified("كەلدىڭىز")
+        assertNotNull(politePast)
+        assertEquals("كەلمەك", politePast!!.second)
+        assertEquals(listOf("stem", "tense_past", "pers_2pol"), politePast.first.parts.map { it.tagId })
+
+        val cond = verified("كەلسەم")
+        assertNotNull(cond)
+        assertEquals("كەلمەك", cond!!.second)
+        assertEquals(listOf("stem", "mood_cond", "pers_1sg"), cond.first.parts.map { it.tagId })
+
+        val convCons = verified("كېلىپ")
+        assertNotNull(convCons)
+        assertEquals("كەلمەك", convCons!!.second)
+        assertEquals(listOf("stem", "converb_ip"), convCons.first.parts.map { it.tagId })
+
+        val convVowel = verified("ئوقۇپ")
+        assertNotNull(convVowel)
+        assertEquals("ئوقۇماق", convVowel!!.second)
+        assertEquals(listOf("stem", "converb_ip"), convVowel.first.parts.map { it.tagId })
+
+        val presPart = verified("ئوقۇيدىغان")
+        assertNotNull(presPart)
+        assertEquals("ئوقۇماق", presPart!!.second)
+        assertEquals(listOf("stem", "part_pres"), presPart.first.parts.map { it.tagId })
+
+        val verbMu = verified("كەلدىڭىزمۇ")
+        assertNotNull(verbMu)
+        assertEquals("كەلمەك", verbMu!!.second)
+        assertEquals(listOf("stem", "tense_past", "pers_2pol", "particle_mu"), verbMu.first.parts.map { it.tagId })
+
+        val adjMu = verified("ياخشىمۇ")
+        assertNotNull(adjMu)
+        assertEquals("ياخشى", adjMu!!.second)
+        assertEquals(listOf("stem", "particle_mu"), adjMu.first.parts.map { it.tagId })
+    }
+
+    @Test
     fun morphemeGlossaryCoversAllSixLocales() {
         val locales = listOf("zh-Hans", "zh-Hant", "en", "ja", "ug", "ug-Latn")
-        val tags = listOf("stem", "plural", "case_gen", "case_dat", "poss_3", "tense_pres", "tense_past", "tense_cont", "pers_1sg")
+        val tags = listOf(
+            "stem", "plural", "case_gen", "case_dat", "poss_3",
+            "tense_pres", "tense_past", "tense_cont", "pers_1sg",
+            "pers_2pl", "pers_2pol", "mood_cond", "converb_ip", "part_pres", "particle_mu",
+        )
         for (tag in tags) {
             assertNotNull(MorphemeGlossary.get(tag))
             for (loc in locales) {

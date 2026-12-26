@@ -65,10 +65,12 @@ import com.siqyin.anardictionary.data.prefs.ThemeMode
 import com.siqyin.anardictionary.data.prefs.UserPreferences
 import com.siqyin.anardictionary.data.repository.DictEntry
 import com.siqyin.anardictionary.data.repository.SearchResponse
+import com.siqyin.anardictionary.data.repository.TranslationAnalysisResult
 import com.siqyin.anardictionary.data.translate.InputLang
 import com.siqyin.anardictionary.data.translate.OutputLang
 import com.siqyin.anardictionary.data.translate.TranslateLanguageState
 import com.siqyin.anardictionary.data.translate.TranslationResult
+import com.siqyin.anardictionary.data.translate.UyghurScript
 import com.siqyin.anardictionary.data.update.SemVerComparator
 import com.siqyin.anardictionary.data.update.UpdateInfo
 import com.siqyin.anardictionary.ui.AppLocaleState
@@ -204,12 +206,71 @@ private fun AnarRootApp(
     // Converter state
     var converterInput by remember { mutableStateOf("") }
 
-    // Translate state (enforces invariant: at least one language is Uyghur)
-    var translateLangState by remember { mutableStateOf(TranslateLanguageState()) }
+    // Translate state (persisted in DataStore; enforces invariant: at least one language is Uyghur)
+    val translateLangState = prefs.translateLanguageState
     var translateInput by remember { mutableStateOf("") }
     var isTranslating by remember { mutableStateOf(false) }
     var translateResult by remember { mutableStateOf<TranslationResult?>(null) }
     var translateError by remember { mutableStateOf<String?>(null) }
+    var translateAnalysis by remember { mutableStateOf<TranslationAnalysisResult?>(null) }
+    var isAnalyzingTranslation by remember { mutableStateOf(false) }
+    var translateAiSyntax by remember { mutableStateOf<String?>(null) }
+    var isLoadingAiSyntax by remember { mutableStateOf(false) }
+    var aiSyntaxError by remember { mutableStateOf<String?>(null) }
+
+    fun updateTranslateLangState(next: TranslateLanguageState) {
+        scope.launch { app.preferencesRepository.setTranslateLanguageState(next) }
+    }
+
+    fun clearTranslateAnalysis() {
+        translateAnalysis = null
+        translateAiSyntax = null
+        aiSyntaxError = null
+        isAnalyzingTranslation = false
+        isLoadingAiSyntax = false
+    }
+
+    suspend fun runTranslateAnalysis(uyghurArabic: String, tag: String) {
+        isAnalyzingTranslation = true
+        val initial = runCatching {
+            app.dictionaryRepository.analyzeUyghurTranslation(uyghurArabic, tag)
+        }.getOrNull()
+        translateAnalysis = initial
+        isAnalyzingTranslation = false
+
+        if (tag == "ja" && initial != null && initial.words.any { it.needsOnlineJa }) {
+            val missing = initial.words.filter { it.needsOnlineJa }
+                .map { Triple(it.lemmaArabic, it.sourceZhSc, it.sourceEn) }
+                .distinctBy { it.first }
+            val translated = app.translateClient.translateLiteralTokensToJapanese(
+                tokens = missing,
+                apiBaseUrl = prefs.translateApiBaseUrl,
+                model = prefs.translateModel,
+                apiKey = prefs.translateApiKey,
+            ).getOrNull().orEmpty()
+            if (translated.isNotEmpty()) {
+                app.dictionaryRepository.saveCachedJaTokenGlosses(translated)
+                if (translateAnalysis?.sourceArabic == initial.sourceArabic) {
+                    translateAnalysis = initial.copy(
+                        words = initial.words.map { w ->
+                            val ja = translated[w.lemmaArabic] ?: translated[w.cleanArabic]
+                            if (!ja.isNullOrBlank()) w.copy(gloss = ja, needsOnlineJa = false) else w
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    // Re-run analysis automatically when UI language changes while analysis panel is open
+    LaunchedEffect(localeTag) {
+        val activeArabic = translateAnalysis?.sourceArabic
+        if (!activeArabic.isNullOrBlank()) {
+            translateAiSyntax = null
+            aiSyntaxError = null
+            runTranslateAnalysis(activeArabic, localeTag)
+        }
+    }
 
     // Initialize DB, favorites, search history, and silent startup update check
     LaunchedEffect(Unit) {
@@ -502,11 +563,13 @@ private fun AnarRootApp(
                                     translateInput = text
                                     translateResult = null
                                     translateError = null
-                                    translateLangState = if (isUyghurInput) {
+                                    clearTranslateAnalysis()
+                                    val nextLangState = if (isUyghurInput) {
                                         translateLangState.selectInput(InputLang.UG).selectOutput(OutputLang.ZH)
                                     } else {
                                         translateLangState.selectInput(InputLang.ZH).selectOutput(OutputLang.UG)
                                     }
+                                    updateTranslateLangState(nextLangState)
                                     currentTab = 2
                                 },
                                 onLoadCulturalNote = { key, tag ->
@@ -593,26 +656,55 @@ private fun AnarRootApp(
                                 result = translateResult,
                                 errorMessage = translateError,
                                 modelName = prefs.translateModel,
+                                uyghurDisplayMode = prefs.uyghurDisplayMode,
+                                useTraditionalChinese = useTraditionalChinese,
+                                localeTag = localeTag,
+                                analysisResult = translateAnalysis,
+                                isAnalyzing = isAnalyzingTranslation,
+                                aiSyntaxNote = translateAiSyntax,
+                                isLoadingAiSyntax = isLoadingAiSyntax,
+                                aiSyntaxError = aiSyntaxError,
                                 onSelectInputLang = { lang ->
-                                    translateLangState = translateLangState.selectInput(lang)
+                                    updateTranslateLangState(translateLangState.selectInput(lang))
+                                    clearTranslateAnalysis()
                                 },
                                 onSelectOutputLang = { lang ->
-                                    translateLangState = translateLangState.selectOutput(lang)
+                                    updateTranslateLangState(translateLangState.selectOutput(lang))
+                                    if (lang != OutputLang.UG) {
+                                        clearTranslateAnalysis()
+                                    }
                                 },
                                 onSelectOutputUgScript = { script ->
-                                    translateLangState = translateLangState.setOutputUyghurScript(script)
+                                    updateTranslateLangState(translateLangState.setOutputUyghurScript(script))
+                                    val current = translateResult
+                                    if (current != null && current.uyghurArabic != null && current.uyghurLatin != null) {
+                                        translateResult = current.copy(
+                                            displayText = if (script == UyghurScript.ARABIC) {
+                                                current.uyghurArabic
+                                            } else {
+                                                current.uyghurLatin
+                                            }
+                                        )
+                                    }
                                 },
                                 onSelectOutputZhVariant = { variant ->
-                                    translateLangState = translateLangState.setOutputChineseVariant(variant)
+                                    updateTranslateLangState(translateLangState.setOutputChineseVariant(variant))
                                 },
                                 onSwap = {
-                                    translateLangState = translateLangState.swap()
+                                    updateTranslateLangState(translateLangState.swap())
+                                    clearTranslateAnalysis()
                                 },
-                                onInputChange = { translateInput = it },
+                                onInputChange = {
+                                    translateInput = it
+                                    if (it.isBlank()) {
+                                        clearTranslateAnalysis()
+                                    }
+                                },
                                 onTranslate = {
                                     scope.launch {
                                         isTranslating = true
                                         translateError = null
+                                        clearTranslateAnalysis()
                                         val res = app.translateClient.translate(
                                             rawText = translateInput,
                                             state = translateLangState,
@@ -627,6 +719,45 @@ private fun AnarRootApp(
                                         }
                                         isTranslating = false
                                     }
+                                },
+                                onAnalyzeTranslation = {
+                                    val arabic = translateResult?.uyghurArabic ?: return@TranslateScreen
+                                    scope.launch {
+                                        translateAiSyntax = null
+                                        aiSyntaxError = null
+                                        runTranslateAnalysis(arabic, localeTag)
+                                    }
+                                },
+                                onClearAnalysis = { clearTranslateAnalysis() },
+                                onGenerateAiSyntax = {
+                                    val res = translateResult ?: return@TranslateScreen
+                                    val ar = res.uyghurArabic ?: return@TranslateScreen
+                                    val lat = res.uyghurLatin ?: return@TranslateScreen
+                                    scope.launch {
+                                        isLoadingAiSyntax = true
+                                        aiSyntaxError = null
+                                        val aiRes = app.translateClient.explainUyghurSentence(
+                                            sourceText = translateInput,
+                                            uyghurArabic = ar,
+                                            uyghurLatin = lat,
+                                            uiLocaleTag = localeTag,
+                                            apiBaseUrl = prefs.translateApiBaseUrl,
+                                            model = prefs.translateModel,
+                                            apiKey = prefs.translateApiKey,
+                                        )
+                                        aiRes.onSuccess { translateAiSyntax = it }
+                                            .onFailure { aiSyntaxError = it.message ?: it.javaClass.simpleName }
+                                        isLoadingAiSyntax = false
+                                    }
+                                },
+                                onLookupToken = { tok ->
+                                    app.dictionaryRepository.lookupWordToken(tok)
+                                },
+                                onOpenAffixGuide = { guide -> activeAffixGuide = guide },
+                                onJumpToDictionaryEntry = { entry ->
+                                    dictQuery = entry.ug
+                                    triggerSearch(entry.ug)
+                                    currentTab = 0
                                 },
                                 onNotify = ::showToast,
                             )

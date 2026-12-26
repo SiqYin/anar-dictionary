@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.siqyin.anardictionary.data.translate.TranslateLanguageState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -57,6 +58,7 @@ data class UserPreferences(
     val translateApiBaseUrl: String = DEFAULT_INDEX_TRANSLATE_BASE,
     val translateModel: String = DEFAULT_INDEX_TRANSLATE_MODEL,
     val translateApiKey: String = "",
+    val translateLanguageState: TranslateLanguageState = TranslateLanguageState(),
 ) {
     companion object {
         const val DEFAULT_INDEX_TRANSLATE_BASE = "https://index-translate.bilibili.com/v1"
@@ -83,6 +85,11 @@ class UserPreferencesRepository(private val context: Context) {
         val TRANSLATE_API_BASE = stringPreferencesKey("translate_api_base")
         val TRANSLATE_MODEL = stringPreferencesKey("translate_model")
         val TRANSLATE_API_KEY = stringPreferencesKey("translate_api_key")
+        val TRANSLATE_INPUT_LANG = stringPreferencesKey("translate_input_lang")
+        val TRANSLATE_OUTPUT_LANG = stringPreferencesKey("translate_output_lang")
+        val TRANSLATE_OUTPUT_UG_SCRIPT = stringPreferencesKey("translate_output_ug_script")
+        val TRANSLATE_OUTPUT_ZH_VARIANT = stringPreferencesKey("translate_output_zh_variant")
+        val TRANSLATE_LAST_NON_UG_LANG = stringPreferencesKey("translate_last_non_ug_lang")
     }
 
     val preferences: Flow<UserPreferences> = context.userDataStore.data.map { prefs ->
@@ -100,6 +107,13 @@ class UserPreferencesRepository(private val context: Context) {
                 ?.takeIf { it.isNotBlank() }
                 ?: UserPreferences.DEFAULT_INDEX_TRANSLATE_MODEL,
             translateApiKey = prefs[Keys.TRANSLATE_API_KEY].orEmpty(),
+            translateLanguageState = TranslateLanguageState.restore(
+                inputLangName = prefs[Keys.TRANSLATE_INPUT_LANG],
+                outputLangName = prefs[Keys.TRANSLATE_OUTPUT_LANG],
+                outputUyghurScriptName = prefs[Keys.TRANSLATE_OUTPUT_UG_SCRIPT],
+                outputChineseVariantName = prefs[Keys.TRANSLATE_OUTPUT_ZH_VARIANT],
+                lastNonUgLang = prefs[Keys.TRANSLATE_LAST_NON_UG_LANG],
+            ),
         )
     }
 
@@ -134,6 +148,16 @@ class UserPreferencesRepository(private val context: Context) {
             it[Keys.TRANSLATE_MODEL] = model.trim()
                 .ifEmpty { UserPreferences.DEFAULT_INDEX_TRANSLATE_MODEL }
             it[Keys.TRANSLATE_API_KEY] = apiKey.trim()
+        }
+    }
+
+    suspend fun setTranslateLanguageState(state: TranslateLanguageState) {
+        context.userDataStore.edit {
+            it[Keys.TRANSLATE_INPUT_LANG] = state.inputLang.name
+            it[Keys.TRANSLATE_OUTPUT_LANG] = state.outputLang.name
+            it[Keys.TRANSLATE_OUTPUT_UG_SCRIPT] = state.outputUyghurScript.name
+            it[Keys.TRANSLATE_OUTPUT_ZH_VARIANT] = state.outputChineseVariant.name
+            it[Keys.TRANSLATE_LAST_NON_UG_LANG] = state.lastNonUgLang
         }
     }
 }

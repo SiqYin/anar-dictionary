@@ -239,6 +239,44 @@ class IndexTranslateClient(
         }
     }
 
+    /**
+     * Generates a concise whole-sentence Uyghur grammar & SOV word-order explanation
+     * in the active UI language using Index-Translate.
+     */
+    suspend fun explainUyghurSentence(
+        sourceText: String,
+        uyghurArabic: String,
+        uyghurLatin: String,
+        uiLocaleTag: String,
+        apiBaseUrl: String,
+        model: String,
+        apiKey: String = "",
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val langName = when (uiLocaleTag) {
+            "zh-Hant" -> "繁體中文"
+            "en" -> "English"
+            "ja" -> "日本語"
+            "ug" -> "ئۇيغۇرچە (ئەنئەنىۋى يېزىق)"
+            "ug-Latn" -> "Uyghurche (Latin / ULY)"
+            else -> "简体中文"
+        }
+        val prompt = buildString {
+            appendLine("请用${langName}简洁、准确地分析以下维吾尔语译文的句子结构（主宾谓 SOV 语序、核心词根与黏着尾缀的格/领属/时态/人称/语气作用，以及为什么这样翻译）。不超过260字。")
+            if (sourceText.isNotBlank()) appendLine("原文：${sourceText.take(200)}")
+            appendLine("维吾尔语（传统维文）：$uyghurArabic")
+            appendLine("维吾尔语（拉丁维文）：$uyghurLatin")
+        }
+
+        executeChatCompletion(
+            prompt = prompt,
+            temperature = 0.2,
+            apiBaseUrl = apiBaseUrl,
+            requestedModel = model,
+            apiKey = apiKey,
+            emptyErrorMessage = "Empty sentence analysis response",
+        ).map { it.content.replace("アナル", "アナール") }
+    }
+
     private fun executeChatCompletion(
         prompt: String,
         temperature: Double,

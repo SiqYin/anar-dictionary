@@ -195,4 +195,16 @@
     <string name="inflected_form_banner">接尾辞が付加された変化形です</string>
     <string name="inflected_base_lemma">原形：%1$s</string>
     <string name="inflection_table_for_lemma">原形「%1$s」の格変化・活用表</string>
+    <string name="translate_analyze_button">訳文を分析</string>
+    <string name="translate_analyze_hide">分析を閉じる</string>
+    <string name="translate_analyzing">訳文を分析中…</string>
+    <string name="translate_analysis_title">訳文の語彙・文法分析</string>
+    <string name="translate_analysis_sentence_overview">文全体の形態素カラー表示</string>
+    <string name="translate_analysis_root_label">語幹・原形</string>
+    <string name="translate_analysis_base_word">原形語（接尾辞なし）</string>
+    <string name="translate_analysis_tap_hint">色付き接尾辞をタップして文法詳細を、単語をタップして辞書を確認</string>
+    <string name="translate_analysis_role_stem">語幹</string>
+    <string name="translate_analysis_ai_syntax">AI 構文解説</string>
+    <string name="translate_analysis_ai_loading">構文解説を生成中…</string>
+    <string name="translate_analysis_empty">分析可能なウイグル語の単語が見つかりませんでした</string>
 </resources>

@@ -195,4 +195,16 @@
     <string name="inflected_form_banner">Bu söz qoshumche ulan’ghan özgergen shekli</string>
     <string name="inflected_base_lemma">Esli shekli: %1$s</string>
     <string name="inflection_table_for_lemma">«%1$s» ning türlinish jedwili</string>
+    <string name="translate_analyze_button">Terjimini tehlil qilish</string>
+    <string name="translate_analyze_hide">Tehlilni yighish</string>
+    <string name="translate_analyzing">Terjime tehlil qiliniwatidu…</string>
+    <string name="translate_analysis_title">Terjimining söz we grammatika tehlili</string>
+    <string name="translate_analysis_sentence_overview">Jümlining renglik morféma körünüshi</string>
+    <string name="translate_analysis_root_label">Tüp söz</string>
+    <string name="translate_analysis_base_word">Esli tüp söz (qoshumchisiz)</string>
+    <string name="translate_analysis_tap_hint">Renglik qoshumchini bésip grammatikisini, sözni bésip lughettin körüng</string>
+    <string name="translate_analysis_role_stem">Tüp söz</string>
+    <string name="translate_analysis_ai_syntax">AI jümle qurulmisining chüshendürüshi</string>
+    <string name="translate_analysis_ai_loading">Jümle qurulmisini tehlil qiliwatidu…</string>
+    <string name="translate_analysis_empty">Tehlil qilishqa bolidighan Uyghurche söz tépilmidi</string>
 </resources>

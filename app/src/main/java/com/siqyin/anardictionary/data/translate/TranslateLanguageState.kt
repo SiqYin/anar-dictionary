@@ -50,7 +50,7 @@ data class TranslateLanguageState(
     val outputLang: OutputLang = OutputLang.UG,
     val outputUyghurScript: UyghurScript = UyghurScript.ARABIC,
     val outputChineseVariant: ChineseVariant = ChineseVariant.SIMPLIFIED,
-    private val lastNonUgLang: String = "ZH",
+    val lastNonUgLang: String = "ZH",
 ) {
     init {
         require(inputLang == InputLang.UG || outputLang == OutputLang.UG) {
@@ -156,4 +156,69 @@ data class TranslateLanguageState(
 
     fun setOutputChineseVariant(variant: ChineseVariant): TranslateLanguageState =
         copy(outputChineseVariant = variant)
+
+    companion object {
+        fun restore(
+            inputLangName: String?,
+            outputLangName: String?,
+            outputUyghurScriptName: String?,
+            outputChineseVariantName: String?,
+            lastNonUgLang: String?,
+        ): TranslateLanguageState {
+            val rawIn = InputLang.entries.firstOrNull { it.name == inputLangName } ?: InputLang.ZH
+            val rawOut = OutputLang.entries.firstOrNull { it.name == outputLangName } ?: OutputLang.UG
+            val script = UyghurScript.entries.firstOrNull { it.name == outputUyghurScriptName }
+                ?: UyghurScript.ARABIC
+            val zhVariant = ChineseVariant.entries.firstOrNull { it.name == outputChineseVariantName }
+                ?: ChineseVariant.SIMPLIFIED
+            val normalizedLast = when (lastNonUgLang) {
+                "EN", "JA", "ZH" -> lastNonUgLang
+                else -> when {
+                    rawIn != InputLang.UG -> rawIn.name
+                    rawOut != OutputLang.UG -> rawOut.name
+                    else -> "ZH"
+                }
+            }
+
+            return when {
+                rawIn == InputLang.UG && rawOut == OutputLang.UG -> {
+                    val fixedOut = when (normalizedLast) {
+                        "EN" -> OutputLang.EN
+                        "JA" -> OutputLang.JA
+                        else -> OutputLang.ZH
+                    }
+                    TranslateLanguageState(
+                        inputLang = InputLang.UG,
+                        outputLang = fixedOut,
+                        outputUyghurScript = script,
+                        outputChineseVariant = zhVariant,
+                        lastNonUgLang = normalizedLast,
+                    )
+                }
+                rawIn != InputLang.UG && rawOut != OutputLang.UG -> {
+                    TranslateLanguageState(
+                        inputLang = rawIn,
+                        outputLang = OutputLang.UG,
+                        outputUyghurScript = script,
+                        outputChineseVariant = zhVariant,
+                        lastNonUgLang = rawIn.name,
+                    )
+                }
+                else -> {
+                    val effectiveLast = when {
+                        rawIn != InputLang.UG -> rawIn.name
+                        rawOut != OutputLang.UG -> rawOut.name
+                        else -> normalizedLast
+                    }
+                    TranslateLanguageState(
+                        inputLang = rawIn,
+                        outputLang = rawOut,
+                        outputUyghurScript = script,
+                        outputChineseVariant = zhVariant,
+                        lastNonUgLang = effectiveLast,
+                    )
+                }
+            }
+        }
+    }
 }

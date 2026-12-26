@@ -195,4 +195,16 @@
     <string name="inflected_form_banner">該詞條為已黏著尾綴的變體詞形</string>
     <string name="inflected_base_lemma">原形：%1$s</string>
     <string name="inflection_table_for_lemma">原形「%1$s」的格變化／活用表</string>
+    <string name="translate_analyze_button">分析譯文</string>
+    <string name="translate_analyze_hide">收起分析</string>
+    <string name="translate_analyzing">正在分析譯文…</string>
+    <string name="translate_analysis_title">譯文逐詞與語法拆解</string>
+    <string name="translate_analysis_sentence_overview">全句彩色詞素總覽</string>
+    <string name="translate_analysis_root_label">詞根／原形</string>
+    <string name="translate_analysis_base_word">原形詞（無黏著尾綴）</string>
+    <string name="translate_analysis_tap_hint">點擊彩色詞綴查看詳細語法，點擊單詞可查詞典釋義</string>
+    <string name="translate_analysis_role_stem">詞根</string>
+    <string name="translate_analysis_ai_syntax">AI 句法結構精講</string>
+    <string name="translate_analysis_ai_loading">正在生成句法解析…</string>
+    <string name="translate_analysis_empty">未檢測到可拆解的維吾爾語詞彙</string>
 </resources>

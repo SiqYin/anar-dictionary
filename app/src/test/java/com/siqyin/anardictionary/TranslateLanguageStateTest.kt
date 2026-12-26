@@ -83,4 +83,55 @@ class TranslateLanguageStateTest {
         assertFalse(ugToJa.showOutputChineseVariant)
         assertFalse(ugToJa.showOutputUyghurScript)
     }
+
+    @Test
+    fun restore_preservesSelectionsAndRepairsInvalidCombinations() {
+        val valid = TranslateLanguageState.restore(
+            inputLangName = "JA",
+            outputLangName = "UG",
+            outputUyghurScriptName = "LATIN",
+            outputChineseVariantName = "TRADITIONAL",
+            lastNonUgLang = "JA",
+        )
+        assertEquals(InputLang.JA, valid.inputLang)
+        assertEquals(OutputLang.UG, valid.outputLang)
+        assertEquals(UyghurScript.LATIN, valid.outputUyghurScript)
+        assertEquals(ChineseVariant.TRADITIONAL, valid.outputChineseVariant)
+        assertEquals("JA", valid.lastNonUgLang)
+
+        val bothUg = TranslateLanguageState.restore(
+            inputLangName = "UG",
+            outputLangName = "UG",
+            outputUyghurScriptName = "ARABIC",
+            outputChineseVariantName = "SIMPLIFIED",
+            lastNonUgLang = "EN",
+        )
+        assertEquals(InputLang.UG, bothUg.inputLang)
+        assertEquals(OutputLang.EN, bothUg.outputLang)
+        assertEquals("EN", bothUg.lastNonUgLang)
+
+        val neitherUg = TranslateLanguageState.restore(
+            inputLangName = "EN",
+            outputLangName = "ZH",
+            outputUyghurScriptName = "LATIN",
+            outputChineseVariantName = "TRADITIONAL",
+            lastNonUgLang = "ZH",
+        )
+        assertEquals(InputLang.EN, neitherUg.inputLang)
+        assertEquals(OutputLang.UG, neitherUg.outputLang)
+        assertEquals("EN", neitherUg.lastNonUgLang)
+
+        val fallback = TranslateLanguageState.restore(
+            inputLangName = null,
+            outputLangName = "UNKNOWN",
+            outputUyghurScriptName = null,
+            outputChineseVariantName = "BAD",
+            lastNonUgLang = null,
+        )
+        assertEquals(InputLang.ZH, fallback.inputLang)
+        assertEquals(OutputLang.UG, fallback.outputLang)
+        assertEquals(UyghurScript.ARABIC, fallback.outputUyghurScript)
+        assertEquals(ChineseVariant.SIMPLIFIED, fallback.outputChineseVariant)
+        assertEquals("ZH", fallback.lastNonUgLang)
+    }
 }
