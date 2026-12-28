@@ -17,7 +17,12 @@
   </a>
 </p>
 
+> **Origin of the Name**: “**Anar**” (阿那礼 / ئانار / アナール) means **pomegranate** in Uyghur. Both this dictionary and its sister project [Anar Keyboard](https://github.com/SiqYin/uyghur-keyboard) carry this name to symbolize that **“China’s 56 ethnic groups are held tightly together like pomegranate seeds.”**
+
 An **offline Uyghur–Chinese / Chinese–Uyghur dictionary, bidirectional Uyghur script converter, and Index-Translate powered translator** for Android, built with Kotlin, Jetpack Compose, and Material You (Material 3). Dictionary search, morphological analysis, inflection tables, and script conversion work 100% offline.
+
+### Anar Ecosystem (Sister Project)
+- **[Anar Keyboard (`SiqYin/uyghur-keyboard`)](https://github.com/SiqYin/uyghur-keyboard)** · [Latest Release APK](https://github.com/SiqYin/uyghur-keyboard/releases/latest) — Clean offline Uyghur IME for Android (traditional UEY 30-key + Latin ULY QWERTY), bundled with all `231,700` shared Uyghur words and `77,000` phrase/sentence continuation rules from this dictionary, sharing the exact same logo and Material You design language.
 
 ---
 

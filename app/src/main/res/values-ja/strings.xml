@@ -207,4 +207,11 @@
     <string name="translate_analysis_ai_syntax">AI 構文解説</string>
     <string name="translate_analysis_ai_loading">構文解説を生成中…</string>
     <string name="translate_analysis_empty">分析可能なウイグル語の単語が見つかりませんでした</string>
+    <string name="ecosystem_section_title">アナール・エコシステム</string>
+    <string name="ecosystem_motto">「アナール（阿那礼 / ئانار）」はザクロを意味し、「中国の56の民族がザクロの種のように固く結ばれ合う」という願いが込められています。</string>
+    <string name="ecosystem_keyboard_title">アナールキーボード</string>
+    <string name="ecosystem_keyboard_desc">軽量なオフライン・ウイグル語 IME（伝統 UEY 30 キー＋ラテン ULY）。本辞典の 231,700 語と 77,000 フレーズ規則、KenLM を同梱。</string>
+    <string name="ecosystem_open_keyboard">キーボードを開く</string>
+    <string name="ecosystem_download_keyboard">キーボードを入手</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

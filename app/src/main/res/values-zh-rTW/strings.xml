@@ -207,4 +207,11 @@
     <string name="translate_analysis_ai_syntax">AI 句法結構精講</string>
     <string name="translate_analysis_ai_loading">正在生成句法解析…</string>
     <string name="translate_analysis_empty">未檢測到可拆解的維吾爾語詞彙</string>
+    <string name="ecosystem_section_title">阿那禮生態</string>
+    <string name="ecosystem_motto">「阿那禮」（ئانار / Anar）意為石榴，寓意「中國 56 個民族像石榴籽一樣緊緊抱在一起」。</string>
+    <string name="ecosystem_keyboard_title">阿那禮輸入法</string>
+    <string name="ecosystem_keyboard_desc">純淨離線維吾爾語輸入法（傳統 UEY 30 鍵 + 拉丁 ULY QWERTY），已全量整合本詞典 231,700 詞與 77,000 片語聯想規則，並內建 KenLM 模型。</string>
+    <string name="ecosystem_open_keyboard">開啟輸入法</string>
+    <string name="ecosystem_download_keyboard">下載輸入法</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

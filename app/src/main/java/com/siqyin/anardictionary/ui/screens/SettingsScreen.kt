@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -79,6 +80,10 @@ fun SettingsScreen(
     var apiKey by remember(prefs.translateApiKey) { mutableStateOf(prefs.translateApiKey) }
     val savedMsg = stringResource(R.string.saved)
     val uriHandler = LocalUriHandler.current
+    val context = LocalContext.current
+    val keyboardInstalled = remember(context) {
+        context.packageManager.getLaunchIntentForPackage("com.siqyin.uyghurkeyboard") != null
+    }
 
     val displayModes = remember {
         listOf(UyghurDisplayMode.BOTH, UyghurDisplayMode.ARABIC_ONLY, UyghurDisplayMode.LATIN_ONLY)
@@ -281,7 +286,60 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. About & Open-Source Credits
+            // 5. Anar Ecosystem (companion app linkage)
+            SettingsSectionCard(title = stringResource(R.string.ecosystem_section_title)) {
+                Text(
+                    text = stringResource(R.string.ecosystem_motto),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = stringResource(R.string.ecosystem_keyboard_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.ecosystem_keyboard_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            val launch = context.packageManager.getLaunchIntentForPackage("com.siqyin.uyghurkeyboard")
+                            if (launch != null) {
+                                runCatching { context.startActivity(launch) }
+                            } else {
+                                uriHandler.openUri("https://github.com/SiqYin/uyghur-keyboard/releases/latest")
+                            }
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1.3f),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (keyboardInstalled) R.string.ecosystem_open_keyboard else R.string.ecosystem_download_keyboard,
+                            ),
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { uriHandler.openUri("https://github.com/SiqYin/uyghur-keyboard") },
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(0.9f),
+                    ) {
+                        Text(stringResource(R.string.ecosystem_github))
+                    }
+                }
+            }
+
+            // 6. About & Open-Source Credits
             SettingsSectionCard(title = stringResource(R.string.settings_about_section)) {
                 if (totalDbEntries > 0) {
                     val formatted = remember(totalDbEntries) {

@@ -207,4 +207,11 @@
     <string name="translate_analysis_ai_syntax">AI جۈملە قۇرۇلمىسى چۈشەندۈرۈشى</string>
     <string name="translate_analysis_ai_loading">جۈملە قۇرۇلمىسى تەھلىل قىلىنىۋاتىدۇ…</string>
     <string name="translate_analysis_empty">تەھلىل قىلىشقا بولىدىغان ئۇيغۇرچە سۆز تېپىلمىدى</string>
+    <string name="ecosystem_section_title">ئانار ئېكولوگىيىسى</string>
+    <string name="ecosystem_motto">«ئانار» (Anar / 阿那礼) — «جۇڭگودىكى 56 مىللەت ئانار دانىسىدەك زىچ ئۇيۇشۇپ بىرگە تۇرىدۇ» دېگەن مەنىدىن ئېلىنغان.</string>
+    <string name="ecosystem_keyboard_title">ئانار كىرگۈزگۈچ</string>
+    <string name="ecosystem_keyboard_desc">تورسىز ساپ ئۇيغۇرچە كىرگۈزگۈچ (ئەنئەنىۋى UEY + لاتىن ULY)، بۇ لۇغەتنىڭ 231,700 سۆزلۈكى، 77,000 سۆز بىرىكمىسى ۋە KenLM مودېلى قوشۇلغان.</string>
+    <string name="ecosystem_open_keyboard">كىرگۈزگۈچنى ئېچىش</string>
+    <string name="ecosystem_download_keyboard">كىرگۈزگۈچنى چۈشۈرۈش</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

@@ -212,4 +212,11 @@
     <string name="translate_analysis_ai_syntax">AI Sentence Structure Note</string>
     <string name="translate_analysis_ai_loading">Analyzing sentence syntax…</string>
     <string name="translate_analysis_empty">No analyzable Uyghur words found</string>
+    <string name="ecosystem_section_title">Anar Ecosystem</string>
+    <string name="ecosystem_motto">“Anar” (阿那礼 / ئانار) means pomegranate — symbolizing that China’s 56 ethnic groups are held tightly together like pomegranate seeds.</string>
+    <string name="ecosystem_keyboard_title">Anar Keyboard</string>
+    <string name="ecosystem_keyboard_desc">Clean offline Uyghur IME (UEY 30-key &amp; ULY QWERTY) bundled with Anar Dictionary’s 231,700-word lexicon, 77,000 phrase rules, and KenLM prediction.</string>
+    <string name="ecosystem_open_keyboard">Open Keyboard</string>
+    <string name="ecosystem_download_keyboard">Get Keyboard</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>

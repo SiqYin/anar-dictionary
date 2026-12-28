@@ -17,7 +17,12 @@
   </a>
 </p>
 
+> **命名寓意**：「**阿那禮**」（ئانار / Anar / アナール）在維吾爾語中意為**石榴**。本倉庫與姊妹專案 [阿那禮輸入法 (Anar Keyboard)](https://github.com/SiqYin/uyghur-keyboard) 皆以此命名，寓意 **「中國 56 個民族像石榴籽一樣緊緊抱在一起」**。
+
 一款基於開源詞庫建置的 **Android 離線維漢／漢維雙向詞典、傳統／拉丁維文互轉與 Index-Translate 翻譯應用程式**。採用 Kotlin + Jetpack Compose + Material You (Material 3) 開發，無需登入，核心詞典、形態分析、變位表與文字轉換完全離線可用。
+
+### 阿那禮生態（姊妹專案）
+- **[阿那禮輸入法 (Anar Keyboard)](https://github.com/SiqYin/uyghur-keyboard)** · [下載最新版 APK](https://github.com/SiqYin/uyghur-keyboard/releases/latest) — 純淨離線維吾爾語 Android 輸入法（傳統 UEY 30 鍵 + 拉丁 ULY QWERTY），已全量整合本詞典 `231,700` 詞與 `77,000` 條片語／例句聯想規則，共用同一石榴紅 + 金色五角星 Logo 與 Material You 設計語言。
 
 ---
 

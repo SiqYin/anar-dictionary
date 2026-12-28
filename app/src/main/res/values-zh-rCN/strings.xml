@@ -207,4 +207,11 @@
     <string name="translate_analysis_ai_syntax">AI 句法结构精讲</string>
     <string name="translate_analysis_ai_loading">正在生成句法解析…</string>
     <string name="translate_analysis_empty">未检测到可拆解的维吾尔语词汇</string>
+    <string name="ecosystem_section_title">阿那礼生态</string>
+    <string name="ecosystem_motto">“阿那礼”（ئانار / Anar）意为石榴，寓意“中国 56 个民族像石榴籽一样紧紧抱在一起”。</string>
+    <string name="ecosystem_keyboard_title">阿那礼输入法</string>
+    <string name="ecosystem_keyboard_desc">纯净离线维吾尔语输入法（传统 UEY 30 键 + 拉丁 ULY QWERTY），已全量整合本词典 231,700 词与 77,000 短语联想规则，并内置 KenLM 模型。</string>
+    <string name="ecosystem_open_keyboard">打开输入法</string>
+    <string name="ecosystem_download_keyboard">下载输入法</string>
+    <string name="ecosystem_github">GitHub</string>
 </resources>
