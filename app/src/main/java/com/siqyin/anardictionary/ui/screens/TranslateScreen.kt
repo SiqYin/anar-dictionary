@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.tts.SpeechUiState
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
 import com.siqyin.anardictionary.core.uyghur.MorphemeRole
@@ -95,9 +96,11 @@ import com.siqyin.anardictionary.ui.components.AffixGrammarPopover
 import com.siqyin.anardictionary.ui.components.AnimatedPillSelector
 import com.siqyin.anardictionary.ui.components.MiniWordPopupDialog
 import com.siqyin.anardictionary.ui.components.MorphemeColoredRow
+import com.siqyin.anardictionary.ui.components.SpeakIconButton
 import com.siqyin.anardictionary.ui.components.morphemeColor
 import com.siqyin.anardictionary.ui.components.morphemeContainerColor
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun TranslateScreen(
@@ -128,6 +131,9 @@ fun TranslateScreen(
     onLookupToken: suspend (String) -> WordTokenLookup,
     onOpenAffixGuide: (AffixGuide) -> Unit,
     onJumpToDictionaryEntry: (DictEntry) -> Unit,
+    speechState: SpeechUiState,
+    onSpeakUyghur: (text: String, itemKey: String) -> Unit,
+    onSpeakSystem: (text: String, locale: Locale, itemKey: String) -> Unit,
     onNotify: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -205,12 +211,39 @@ fun TranslateScreen(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = stringResource(R.string.input_language),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.input_language),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (inputText.isNotBlank()) {
+                        SpeakIconButton(
+                            itemKey = "tr_input",
+                            speechState = speechState,
+                            onClick = {
+                                when (state.inputLang) {
+                                    InputLang.UG -> onSpeakUyghur(inputText, "tr_input")
+                                    InputLang.EN -> onSpeakSystem(inputText, Locale.US, "tr_input")
+                                    InputLang.ZH -> onSpeakSystem(
+                                        inputText,
+                                        if (useTraditionalChinese) Locale.TRADITIONAL_CHINESE else Locale.SIMPLIFIED_CHINESE,
+                                        "tr_input",
+                                    )
+                                    InputLang.JA -> onSpeakSystem(inputText, Locale.JAPANESE, "tr_input")
+                                }
+                            },
+                            contentDescription = stringResource(R.string.tts_speak),
+                            iconSize = 18,
+                            modifier = Modifier.size(30.dp),
+                        )
+                    }
+                }
                 AnimatedPillSelector(
                     items = inputLangs,
                     selectedIndex = inputLangs.indexOf(state.inputLang),
@@ -443,13 +476,37 @@ fun TranslateScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
                             )
-                            TextButton(onClick = {
-                                clipboard.setText(AnnotatedString(res.displayText))
-                                onNotify(copiedMsg)
-                            }) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.copy))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SpeakIconButton(
+                                    itemKey = "tr_output",
+                                    speechState = speechState,
+                                    onClick = {
+                                        when (state.outputLang) {
+                                            OutputLang.UG -> onSpeakUyghur(res.uyghurArabic ?: res.displayText, "tr_output")
+                                            OutputLang.EN -> onSpeakSystem(res.displayText, Locale.US, "tr_output")
+                                            OutputLang.ZH -> onSpeakSystem(
+                                                res.displayText,
+                                                if (state.outputChineseVariant == ChineseVariant.TRADITIONAL) {
+                                                    Locale.TRADITIONAL_CHINESE
+                                                } else {
+                                                    Locale.SIMPLIFIED_CHINESE
+                                                },
+                                                "tr_output",
+                                            )
+                                            OutputLang.JA -> onSpeakSystem(res.displayText, Locale.JAPANESE, "tr_output")
+                                        }
+                                    },
+                                    contentDescription = stringResource(R.string.tts_speak),
+                                    iconSize = 20,
+                                )
+                                TextButton(onClick = {
+                                    clipboard.setText(AnnotatedString(res.displayText))
+                                    onNotify(copiedMsg)
+                                }) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(stringResource(R.string.copy))
+                                }
                             }
                         }
 
@@ -556,6 +613,8 @@ fun TranslateScreen(
                         }
                     },
                     onGenerateAiSyntax = onGenerateAiSyntax,
+                    speechState = speechState,
+                    onSpeakUyghur = onSpeakUyghur,
                 )
             }
         }
@@ -612,6 +671,8 @@ private fun TranslationAnalysisCard(
     onAffixClick: (MorphemePart) -> Unit,
     onWordClick: (TranslationWordAnalysis) -> Unit,
     onGenerateAiSyntax: () -> Unit,
+    speechState: SpeechUiState,
+    onSpeakUyghur: (text: String, itemKey: String) -> Unit,
 ) {
     val isOverviewRtl = outputScript == UyghurScript.ARABIC
     val presentRoles = remember(analysis.words) {
@@ -744,6 +805,8 @@ private fun TranslationAnalysisCard(
                     word = word,
                     displayMode = displayMode,
                     localeTag = localeTag,
+                    speechState = speechState,
+                    onSpeak = { onSpeakUyghur(word.cleanArabic, "tr_w_${word.index}_${word.cleanArabic}") },
                     onAffixClick = onAffixClick,
                     onWordClick = { onWordClick(word) },
                 )
@@ -910,6 +973,8 @@ private fun AnalyzedWordCard(
     word: TranslationWordAnalysis,
     displayMode: UyghurDisplayMode,
     localeTag: String,
+    speechState: SpeechUiState,
+    onSpeak: () -> Unit,
     onAffixClick: (MorphemePart) -> Unit,
     onWordClick: () -> Unit,
 ) {
@@ -992,6 +1057,14 @@ private fun AnalyzedWordCard(
                             )
                         }
                     }
+                    SpeakIconButton(
+                        itemKey = "tr_w_${word.index}_${word.cleanArabic}",
+                        speechState = speechState,
+                        onClick = onSpeak,
+                        contentDescription = stringResource(R.string.tts_speak),
+                        iconSize = 17,
+                        modifier = Modifier.size(30.dp),
+                    )
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = null,

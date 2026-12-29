@@ -163,7 +163,7 @@
     <string name="saved">Saved</string>
     <string name="settings_about_section">About &amp; Open-Source Credits</string>
     <string name="settings_db_stats">Offline dictionary: %1$s entries</string>
-    <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Orthography &amp; POS: gheyret/imlalughet. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate.</string>
+    <string name="settings_credits">Dictionary data: gheyret/Uyghur-ChineseDictionary &amp; gheyret/Chinese-UyghurDictionary. Orthography &amp; POS: gheyret/imlalughet. Script rules: gheyret/uls. Chinese S/T: OpenCC. Online translation: bilibili/Index-Translate. Offline Uyghur TTS: Meta MMS-TTS (CC-BY-NC-4.0) &amp; ONNX Runtime.</string>
     <string name="affix_suggestion_prompt">Are you looking up “%1$s”?</string>
     <string name="affix_detail_meaning">Meaning &amp; Function</string>
     <string name="affix_detail_harmony">Vowel Harmony &amp; Alternation</string>
@@ -219,4 +219,36 @@
     <string name="ecosystem_open_keyboard">Open Keyboard</string>
     <string name="ecosystem_download_keyboard">Get Keyboard</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <!-- Offline Uyghur TTS (Meta MMS-TTS via ONNX Runtime) -->
+    <string name="tts_section_title">Offline Uyghur Voice (Optional)</string>
+    <string name="tts_model_name">MMS-TTS Uyghur Voice Pack</string>
+    <string name="tts_model_desc">100% offline neural Uyghur speech synthesis for dictionary words, inflection tables, examples, and translated sentences (CC-BY-NC-4.0).</string>
+    <string name="tts_speak">Listen</string>
+    <string name="tts_status_downloaded">Downloaded</string>
+    <string name="tts_status_not_downloaded">Not Downloaded</string>
+    <string name="tts_status_downloading">Downloading…</string>
+    <string name="tts_status_verifying">Verifying…</string>
+    <string name="tts_status_importing">Importing…</string>
+    <string name="tts_status_error">Failed</string>
+    <string name="tts_installed_detail">Ready (%1$s) · Offline synthesis active</string>
+    <string name="tts_action_download">Download Voice Pack</string>
+    <string name="tts_action_download_now">Download Now</string>
+    <string name="tts_action_resume">Resume Download</string>
+    <string name="tts_action_retry">Retry Download</string>
+    <string name="tts_action_cancel">Cancel</string>
+    <string name="tts_action_import">Import Local</string>
+    <string name="tts_action_test">Test Voice</string>
+    <string name="tts_action_stop">Stop</string>
+    <string name="tts_action_delete">Delete Voice Pack</string>
+    <string name="tts_progress_verifying">Verifying integrity &amp; loading voice pack…</string>
+    <string name="tts_progress_importing">Importing &amp; loading voice pack…</string>
+    <string name="tts_error_no_space">Not enough storage space. Please free at least 250 MB and try again.</string>
+    <string name="tts_error_network">Download failed. Check your network and retry, or import the .onnx file locally.</string>
+    <string name="tts_error_verify">File verification failed (SHA-256 mismatch). Please download again.</string>
+    <string name="tts_error_invalid_file">Selected file is not a valid Uyghur TTS ONNX model.</string>
+    <string name="tts_delete_confirm_title">Delete Uyghur Voice Pack?</string>
+    <string name="tts_delete_confirm_msg">Frees local storage space. You can re-download or import it anytime.</string>
+    <string name="tts_prompt_title">Download Uyghur Voice Pack?</string>
+    <string name="tts_prompt_message">Pronouncing Uyghur words and translated sentences offline requires the optional Meta MMS-TTS voice pack (%1$s). Download it once for full offline audio across the entire app?</string>
 </resources>

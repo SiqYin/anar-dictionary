@@ -58,6 +58,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import com.siqyin.anardictionary.core.tts.AnarSpeechController
+import com.siqyin.anardictionary.core.tts.UyghurTtsModelManager
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.data.db.DbInitState
@@ -78,6 +80,7 @@ import com.siqyin.anardictionary.ui.LocalAppLocaleState
 import com.siqyin.anardictionary.ui.LocaleHelper
 import com.siqyin.anardictionary.ui.WithAppLocale
 import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
+import com.siqyin.anardictionary.ui.components.VoicePackDownloadPromptDialog
 import com.siqyin.anardictionary.ui.screens.AffixDetailScreen
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
 import com.siqyin.anardictionary.ui.screens.DictionaryScreen
@@ -157,6 +160,11 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        (application as AnarApplication).speechController.stop()
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,6 +197,15 @@ private fun AnarRootApp(
     // Update checker state
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+
+    // Offline Uyghur TTS & system TTS state
+    val speechState by app.speechController.speechState.collectAsState()
+    val voicePackState by app.speechController.voicePackState.collectAsState()
+    var showVoicePackPrompt by remember { mutableStateOf(false) }
+    val handleSpeakUyghur: (String, String) -> Unit = { text, key ->
+        val started = app.speechController.speakUyghur(text, key)
+        if (!started) showVoicePackPrompt = true
+    }
 
     // Dictionary state
     val dbInitState by app.dictionaryRepository.dbInitState.collectAsState()
@@ -404,6 +421,18 @@ private fun AnarRootApp(
                             showToast(context.getString(R.string.update_check_failed, msg))
                         }
                     }
+                },
+                voicePackState = voicePackState,
+                speechState = speechState,
+                onDownloadVoicePack = { app.ttsModelManager.startDownload() },
+                onCancelVoicePackDownload = { app.ttsModelManager.cancelDownload() },
+                onImportVoicePack = { uri -> app.ttsModelManager.importLocalModel(uri) },
+                onDeleteVoicePack = { app.ttsModelManager.deleteModel() },
+                onTestVoicePack = {
+                    app.speechController.speakUyghur(
+                        AnarSpeechController.TEST_SAMPLE_TEXT,
+                        "settings_tts_test",
+                    )
                 },
                 onNotify = ::showToast,
             )
@@ -640,6 +669,8 @@ private fun AnarRootApp(
                                 },
                                 onOpenAffixGuide = { guide -> activeAffixGuide = guide },
                                 onOpenGrammarGuide = { showGrammarGuide = true },
+                                speechState = speechState,
+                                onSpeakUyghur = handleSpeakUyghur,
                                 onNotify = ::showToast,
                             )
 
@@ -759,6 +790,11 @@ private fun AnarRootApp(
                                     triggerSearch(entry.ug)
                                     currentTab = 0
                                 },
+                                speechState = speechState,
+                                onSpeakUyghur = handleSpeakUyghur,
+                                onSpeakSystem = { text, locale, key ->
+                                    app.speechController.speakSystemText(text, locale, key)
+                                },
                                 onNotify = ::showToast,
                             )
                         }
@@ -784,6 +820,23 @@ private fun AnarRootApp(
                     app.preferencesRepository.setSkippedUpdateVersion(tag)
                 }
             },
+        )
+    }
+
+    if (showVoicePackPrompt) {
+        val sizeMb = if (UyghurTtsModelManager.EXPECTED_MODEL_SIZE > 0L) {
+            String.format(java.util.Locale.US, "%.0f MB", UyghurTtsModelManager.EXPECTED_MODEL_SIZE / (1024.0 * 1024.0))
+        } else {
+            "~140 MB"
+        }
+        VoicePackDownloadPromptDialog(
+            modelSizeLabel = sizeMb,
+            onDownloadNow = {
+                showVoicePackPrompt = false
+                app.ttsModelManager.startDownload()
+                showSettings = true
+            },
+            onDismiss = { showVoicePackPrompt = false },
         )
     }
 }

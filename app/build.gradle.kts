@@ -21,8 +21,12 @@ android {
         applicationId = "com.siqyin.anardictionary"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.2.7"
+        versionCode = 13
+        versionName = "1.3.0"
+
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -100,6 +104,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.onnxruntime.android)
 
     testImplementation(libs.junit)
     debugImplementation(libs.androidx.ui.tooling)

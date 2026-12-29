@@ -158,7 +158,7 @@
     <string name="saved">Saqlandi</string>
     <string name="settings_about_section">Heqqide we ochuq kod rehmet</string>
     <string name="settings_db_stats">Torsiz lughet: %1$s söz</string>
-    <string name="settings_credits">Lughet: gheyret/Uyghur-ChineseDictionary we Chinese-UyghurDictionary. Imla: gheyret/imlalughet. Yéziq aylandurush: gheyret/uls. OpenCC. Index-Translate.</string>
+    <string name="settings_credits">Lughet: gheyret/Uyghur-ChineseDictionary we Chinese-UyghurDictionary. Imla: gheyret/imlalughet. Yéziq aylandurush: gheyret/uls. OpenCC. Index-Translate. Awaz biriktürüsh: Meta MMS-TTS (CC-BY-NC-4.0) we ONNX Runtime.</string>
     <string name="affix_suggestion_prompt">«%1$s» ni izdewatamsiz?</string>
     <string name="affix_detail_meaning">Menisi we grammatikiliq roli</string>
     <string name="affix_detail_harmony">Sozuq tawush ahangdashliqi we özgirish</string>
@@ -214,4 +214,35 @@
     <string name="ecosystem_open_keyboard">Kirgüzgüchni échish</string>
     <string name="ecosystem_download_keyboard">Kirgüzgüchni chüshürüsh</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="tts_section_title">Torsiz Uyghurche awaz (ixtiyariy)</string>
+    <string name="tts_model_name">MMS-TTS Uyghurche awaz boliqi</string>
+    <string name="tts_model_desc">Toluq torsiz Uyghurche awaz biriktürüsh (CC-BY-NC-4.0). Bir qétim chüshürsingiz lughettiki barliq söz, türlinish jedwili we terjime jümlilirini oqughili bolidu.</string>
+    <string name="tts_speak">Oqush</string>
+    <string name="tts_status_downloaded">Chüshürülgen</string>
+    <string name="tts_status_not_downloaded">Chüshürülmigen</string>
+    <string name="tts_status_downloading">Chüshürülüwatidu…</string>
+    <string name="tts_status_verifying">Tekshürülüwatidu…</string>
+    <string name="tts_status_importing">Kirgüzülüwatidu…</string>
+    <string name="tts_status_error">Meghlub boldi</string>
+    <string name="tts_installed_detail">Teyyar (%1$s) · Torsiz awaz qozghitildi</string>
+    <string name="tts_action_download">Awaz boliqini chüshürüsh</string>
+    <string name="tts_action_download_now">Hazir chüshürüsh</string>
+    <string name="tts_action_resume">Dawamlashturush</string>
+    <string name="tts_action_retry">Qayta sinash</string>
+    <string name="tts_action_cancel">Bikar qilish</string>
+    <string name="tts_action_import">Yerliktin kirgüzüsh</string>
+    <string name="tts_action_test">Sinaq anglesh</string>
+    <string name="tts_action_stop">Toxtitish</string>
+    <string name="tts_action_delete">Bolaqni öchürüsh</string>
+    <string name="tts_progress_verifying">Höjjet tekshürülüp aptomatik qozghitiliwatidu…</string>
+    <string name="tts_progress_importing">Awaz boliqi kirgüzülüp qozghitiliwatidu…</string>
+    <string name="tts_error_no_space">Saqlash boshluqi yéterlik emes, kem dégende 250 MB boshitip qayta sinang.</string>
+    <string name="tts_error_network">Chüshürüsh meghlub boldi, torni tekshürüng yaki .onnx höjjitini yerliktin kirgüzüng.</string>
+    <string name="tts_error_verify">Höjjet tekshürüshtin ötmidi (SHA-256 mas kelmidi).</string>
+    <string name="tts_error_invalid_file">Tallan’ghan höjjet inawetlik Uyghurche TTS ONNX modéli emes.</string>
+    <string name="tts_delete_confirm_title">Awaz boliqini öchüremsiz?</string>
+    <string name="tts_delete_confirm_msg">Saqlash boshluqini boshitidu, kéyin xalighan waqitta qayta chüshürgili bolidu.</string>
+    <string name="tts_prompt_title">Uyghurche awaz boliqini chüshüremsiz?</string>
+    <string name="tts_prompt_message">Uyghurche söz we terjimilerni torsiz oqush üchün Meta MMS-TTS awaz boliqi (%1$s) lazim. Hazir chüshüremsiz?</string>
 </resources>

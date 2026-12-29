@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.tts.SpeechUiState
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.core.uyghur.MorphAnalysis
@@ -114,6 +115,7 @@ import com.siqyin.anardictionary.ui.WithAppLocale
 import com.siqyin.anardictionary.ui.components.AffixGrammarPopover
 import com.siqyin.anardictionary.ui.components.MiniWordPopupDialog
 import com.siqyin.anardictionary.ui.components.MorphemeColoredRow
+import com.siqyin.anardictionary.ui.components.SpeakIconButton
 import com.siqyin.anardictionary.ui.components.morphemeColor
 import com.siqyin.anardictionary.ui.components.morphemeContainerColor
 import kotlinx.coroutines.launch
@@ -152,6 +154,8 @@ fun DictionaryScreen(
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
     onOpenAffixGuide: (AffixGuide) -> Unit,
     onOpenGrammarGuide: () -> Unit,
+    speechState: SpeechUiState,
+    onSpeakUyghur: (text: String, itemKey: String) -> Unit,
     onNotify: (String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -365,6 +369,9 @@ fun DictionaryScreen(
                                 showPronunciation = showPronunciation,
                                 useTraditionalChinese = useTraditionalChinese,
                                 isFavorite = true,
+                                speechState = speechState,
+                                speakKey = "fav_${entry.id}",
+                                onSpeak = { onSpeakUyghur(entry.ug, "fav_${entry.id}") },
                                 onToggleFavorite = { onToggleFavorite(entry) },
                                 onClick = { openEntry(entry) },
                                 modifier = Modifier.animateItem(),
@@ -404,6 +411,9 @@ fun DictionaryScreen(
                                     showPronunciation = showPronunciation,
                                     useTraditionalChinese = useTraditionalChinese,
                                     isFavorite = entry.id in favoriteIds,
+                                    speechState = speechState,
+                                    speakKey = "hist_${entry.id}",
+                                    onSpeak = { onSpeakUyghur(entry.ug, "hist_${entry.id}") },
                                     onToggleFavorite = { onToggleFavorite(entry) },
                                     onClick = { openEntry(entry) },
                                     modifier = Modifier.animateItem(),
@@ -491,6 +501,9 @@ fun DictionaryScreen(
                             showPronunciation = showPronunciation,
                             useTraditionalChinese = useTraditionalChinese,
                             isFavorite = entry.id in favoriteIds,
+                            speechState = speechState,
+                            speakKey = "res_${entry.id}",
+                            onSpeak = { onSpeakUyghur(entry.ug, "res_${entry.id}") },
                             onToggleFavorite = { onToggleFavorite(entry) },
                             onClick = {
                                 onSubmitQuery(query)
@@ -549,6 +562,8 @@ fun DictionaryScreen(
                     onInspectEntryMorphology = onInspectEntryMorphology,
                     onGetCachedAiExplanation = onGetCachedAiExplanation,
                     onGenerateAiExplanation = onGenerateAiExplanation,
+                    speechState = speechState,
+                    onSpeakUyghur = onSpeakUyghur,
                 )
             }
         }
@@ -737,6 +752,9 @@ private fun DictEntryCard(
     showPronunciation: Boolean,
     useTraditionalChinese: Boolean,
     isFavorite: Boolean,
+    speechState: SpeechUiState,
+    speakKey: String,
+    onSpeak: () -> Unit,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -905,14 +923,23 @@ private fun DictEntryCard(
                 }
             }
 
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.size(36.dp).scale(starScale),
-            ) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
-                    contentDescription = null,
-                    tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(36.dp).scale(starScale),
+                ) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                        contentDescription = null,
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                SpeakIconButton(
+                    itemKey = speakKey,
+                    speechState = speechState,
+                    onClick = onSpeak,
+                    contentDescription = stringResource(R.string.tts_speak),
+                    iconSize = 18,
                 )
             }
         }
@@ -982,6 +1009,8 @@ private fun EntryDetailSheet(
     onInspectEntryMorphology: suspend (DictEntry) -> EntryMorphologyState,
     onGetCachedAiExplanation: suspend (entryId: Long, localeTag: String) -> String?,
     onGenerateAiExplanation: suspend (entry: DictEntry, literalSummary: String, localeTag: String) -> Result<String>,
+    speechState: SpeechUiState,
+    onSpeakUyghur: (text: String, itemKey: String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val zhHead = if (useTraditionalChinese) entry.zhTc else entry.zhSc
@@ -1251,21 +1280,48 @@ private fun EntryDetailSheet(
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.pronunciation_label),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "${stringResource(R.string.ipa_label)}: ${entry.ipa}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontStyle = FontStyle.Italic,
-                )
-                Text(
-                    text = "${stringResource(R.string.syllables_label)}: ${entry.syllables}",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.pronunciation_label),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "${stringResource(R.string.ipa_label)}: ${entry.ipa}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontStyle = FontStyle.Italic,
+                    )
+                    Text(
+                        text = "${stringResource(R.string.syllables_label)}: ${entry.syllables}",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = { onSpeakUyghur(entry.ug, "detail_${entry.id}") },
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    SpeakIconButton(
+                        itemKey = "detail_${entry.id}",
+                        speechState = speechState,
+                        onClick = { onSpeakUyghur(entry.ug, "detail_${entry.id}") },
+                        contentDescription = stringResource(R.string.tts_speak),
+                        iconSize = 18,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(stringResource(R.string.tts_speak), fontWeight = FontWeight.SemiBold)
+                }
             }
         }
 
@@ -1567,7 +1623,16 @@ private fun EntryDetailSheet(
                                                 compact = true,
                                                 modifier = Modifier.weight(1f),
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            SpeakIconButton(
+                                                itemKey = "infl_${entry.id}_${form.labelKey}",
+                                                speechState = speechState,
+                                                onClick = { onSpeakUyghur(form.arabic, "infl_${entry.id}_${form.labelKey}") },
+                                                contentDescription = stringResource(R.string.tts_speak),
+                                                iconSize = 16,
+                                                modifier = Modifier.size(30.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
                                             Column(
                                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                                                 horizontalAlignment = Alignment.End,

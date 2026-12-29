@@ -158,7 +158,7 @@
     <string name="saved">ساقلاندى</string>
     <string name="settings_about_section">ھەققىدە ۋە ئوچۇق كود رەھمەت</string>
     <string name="settings_db_stats">تورسىز لۇغەت: %1$s سۆز</string>
-    <string name="settings_credits">لۇغەت: gheyret/Uyghur-ChineseDictionary ۋە Chinese-UyghurDictionary. ئىملا: gheyret/imlalughet. يېزىق ئايلاندۇرۇش: gheyret/uls. OpenCC. Index-Translate.</string>
+    <string name="settings_credits">لۇغەت: gheyret/Uyghur-ChineseDictionary ۋە Chinese-UyghurDictionary. ئىملا: gheyret/imlalughet. يېزىق ئايلاندۇرۇش: gheyret/uls. OpenCC. Index-Translate. ئاۋاز بىرىكتۈرۈش: Meta MMS-TTS (CC-BY-NC-4.0) ۋە ONNX Runtime.</string>
     <string name="affix_suggestion_prompt">«%1$s» نى ئىزدەۋاتامسىز؟</string>
     <string name="affix_detail_meaning">مەنىسى ۋە گىرامماتىكىلىق رولى</string>
     <string name="affix_detail_harmony">سوزۇق تاۋۇش ئاھاڭداشلىقى ۋە ئۆزگىرىش</string>
@@ -214,4 +214,35 @@
     <string name="ecosystem_open_keyboard">كىرگۈزگۈچنى ئېچىش</string>
     <string name="ecosystem_download_keyboard">كىرگۈزگۈچنى چۈشۈرۈش</string>
     <string name="ecosystem_github">GitHub</string>
+
+    <string name="tts_section_title">تورسىز ئۇيغۇرچە ئاۋاز (ئىختىيارىي)</string>
+    <string name="tts_model_name">MMS-TTS ئۇيغۇرچە ئاۋاز بولىقى</string>
+    <string name="tts_model_desc">تولۇق تورسىز ئۇيغۇرچە ئاۋاز بىرىكتۈرۈش (CC-BY-NC-4.0). بىر قېتىم چۈشۈرسىڭىز لۇغەتتىكى بارلىق سۆز، تۈرلىنىش جەدۋىلى ۋە تەرجىمە جۈملىلىرىنى ئوقۇغىلى بولىدۇ.</string>
+    <string name="tts_speak">ئوقۇش</string>
+    <string name="tts_status_downloaded">چۈشۈرۈلگەن</string>
+    <string name="tts_status_not_downloaded">چۈشۈرۈلمىگەن</string>
+    <string name="tts_status_downloading">چۈشۈرۈلۈۋاتىدۇ…</string>
+    <string name="tts_status_verifying">تەكشۈرۈلۈۋاتىدۇ…</string>
+    <string name="tts_status_importing">كىرگۈزۈلۈۋاتىدۇ…</string>
+    <string name="tts_status_error">مەغلۇب بولدى</string>
+    <string name="tts_installed_detail">تەييار (%1$s) · تورسىز ئاۋاز قوزغىتىلدى</string>
+    <string name="tts_action_download">ئاۋاز بولىقىنى چۈشۈرۈش</string>
+    <string name="tts_action_download_now">ھازىر چۈشۈرۈش</string>
+    <string name="tts_action_resume">داۋاملاشتۇرۇش</string>
+    <string name="tts_action_retry">قايتا سىناش</string>
+    <string name="tts_action_cancel">بىكار قىلىش</string>
+    <string name="tts_action_import">يەرلىكتىن كىرگۈزۈش</string>
+    <string name="tts_action_test">سىناق ئاڭلاش</string>
+    <string name="tts_action_stop">توختىتىش</string>
+    <string name="tts_action_delete">بولاقنى ئۆچۈرۈش</string>
+    <string name="tts_progress_verifying">ھۆججەت تەكشۈرۈلۈپ ئاپتوماتىك قوزغىتىلىۋاتىدۇ…</string>
+    <string name="tts_progress_importing">ئاۋاز بولىقى كىرگۈزۈلۈپ قوزغىتىلىۋاتىدۇ…</string>
+    <string name="tts_error_no_space">ساقلاش بوشلۇقى يېتەرلىك ئەمەس، كەم دېگەندە 250 MB بوشىتىپ قايتا سىناڭ.</string>
+    <string name="tts_error_network">چۈشۈرۈش مەغلۇب بولدى، تورنى تەكشۈرۈڭ ياكى .onnx ھۆججىتىنى يەرلىكتىن كىرگۈزۈڭ.</string>
+    <string name="tts_error_verify">ھۆججەت تەكشۈرۈشتىن ئۆتمىدى (SHA-256 ماس كەلمىدى).</string>
+    <string name="tts_error_invalid_file">تاللانغان ھۆججەت ئىناۋەتلىك ئۇيغۇرچە TTS ONNX مودېلى ئەمەس.</string>
+    <string name="tts_delete_confirm_title">ئاۋاز بولىقىنى ئۆچۈرەمسىز؟</string>
+    <string name="tts_delete_confirm_msg">ساقلاش بوشلۇقىنى بوشىتىدۇ، كېيىن خالىغان ۋاقىتتا قايتا چۈشۈرگىلى بولىدۇ.</string>
+    <string name="tts_prompt_title">ئۇيغۇرچە ئاۋاز بولىقىنى چۈشۈرەمسىز؟</string>
+    <string name="tts_prompt_message">ئۇيغۇرچە سۆز ۋە تەرجىمىلەرنى تورسىز ئوقۇش ئۈچۈن Meta MMS-TTS ئاۋاز بولىقى (%1$s) لازىم. ھازىر چۈشۈرەمسىز؟</string>
 </resources>

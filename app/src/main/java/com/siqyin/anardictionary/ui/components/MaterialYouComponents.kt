@@ -31,14 +31,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +66,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
+import com.siqyin.anardictionary.core.tts.SpeechUiState
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.MorphemeGlossary
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
@@ -636,6 +641,111 @@ fun UpdateAvailableDialog(
         dismissButton = {
             WithAppLocale {
                 TextButton(onClick = onSkipThisVersion) {
+                    Text(stringResource(R.string.update_skip))
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Compact speaker icon button that shows spinner while synthesizing and stop icon while playing.
+ */
+@Composable
+fun SpeakIconButton(
+    itemKey: String,
+    speechState: SpeechUiState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    iconSize: Int = 20,
+) {
+    val isSynth = speechState is SpeechUiState.Synthesizing && speechState.itemKey == itemKey
+    val isPlaying = speechState is SpeechUiState.Playing && speechState.itemKey == itemKey
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(36.dp),
+    ) {
+        when {
+            isSynth -> CircularProgressIndicator(
+                modifier = Modifier.size((iconSize - 2).dp),
+                strokeWidth = 2.dp,
+            )
+            isPlaying -> Icon(
+                imageVector = Icons.Outlined.StopCircle,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(iconSize.dp),
+            )
+            else -> Icon(
+                imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(iconSize.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Prompt dialog shown when user taps a Uyghur Speak button before downloading the voice pack.
+ */
+@Composable
+fun VoicePackDownloadPromptDialog(
+    modelSizeLabel: String,
+    onDownloadNow: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(26.dp),
+        icon = {
+            WithAppLocale {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(12.dp).size(24.dp),
+                    )
+                }
+            }
+        },
+        title = {
+            WithAppLocale {
+                Text(
+                    text = stringResource(R.string.tts_prompt_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        },
+        text = {
+            WithAppLocale {
+                Text(
+                    text = stringResource(R.string.tts_prompt_message, modelSizeLabel),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            WithAppLocale {
+                Button(
+                    onClick = onDownloadNow,
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text(stringResource(R.string.tts_action_download_now))
+                }
+            }
+        },
+        dismissButton = {
+            WithAppLocale {
+                TextButton(onClick = onDismiss) {
                     Text(stringResource(R.string.update_skip))
                 }
             }
