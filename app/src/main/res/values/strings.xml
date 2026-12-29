@@ -251,4 +251,5 @@
     <string name="tts_delete_confirm_msg">Frees local storage space. You can re-download or import it anytime.</string>
     <string name="tts_prompt_title">Download Uyghur Voice Pack?</string>
     <string name="tts_prompt_message">Pronouncing Uyghur words and translated sentences offline requires the optional Meta MMS-TTS voice pack (%1$s). Download it once for full offline audio across the entire app?</string>
+    <string name="tts_install_done">Uyghur voice pack installed and ready</string>
 </resources>

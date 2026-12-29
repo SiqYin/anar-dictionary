@@ -245,4 +245,5 @@
     <string name="tts_delete_confirm_msg">將釋放本機儲存空間，之後隨時可以重新下載或從本機匯入。</string>
     <string name="tts_prompt_title">下載離線維吾爾語語音包？</string>
     <string name="tts_prompt_message">離線朗讀維吾爾語詞條與翻譯句子需要下載可選的 Meta MMS-TTS 語音包（%1$s）。下載一次即可全應用通用，是否立即下載？</string>
+    <string name="tts_install_done">維吾爾語語音包已下載並生效</string>
 </resources>

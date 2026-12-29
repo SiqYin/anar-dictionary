@@ -1,10 +1,15 @@
 package com.siqyin.anardictionary.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +48,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +73,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.siqyin.anardictionary.R
 import com.siqyin.anardictionary.core.tts.SpeechUiState
+import com.siqyin.anardictionary.core.tts.VoicePackError
+import com.siqyin.anardictionary.core.tts.VoicePackState
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.MorphemeGlossary
 import com.siqyin.anardictionary.core.uyghur.MorphemePart
@@ -77,6 +85,7 @@ import com.siqyin.anardictionary.data.repository.DictEntry
 import com.siqyin.anardictionary.data.repository.WordTokenLookup
 import com.siqyin.anardictionary.data.update.UpdateInfo
 import com.siqyin.anardictionary.ui.WithAppLocale
+import java.util.Locale
 
 /**
  * Colorblind-friendly, high-contrast colors for Uyghur morpheme roles.
@@ -751,4 +760,167 @@ fun VoicePackDownloadPromptDialog(
             }
         },
     )
+}
+
+/**
+ * In-app banner displaying live download / verification / import progress (or retryable error)
+ * for the optional offline Uyghur TTS voice pack right inside the main app screens.
+ */
+@Composable
+fun VoicePackDownloadBanner(
+    state: VoicePackState,
+    dismissError: Boolean,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDismissError: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val visible = state is VoicePackState.Downloading ||
+        state is VoicePackState.Verifying ||
+        state is VoicePackState.Importing ||
+        (state is VoicePackState.Error && !dismissError)
+
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+        modifier = modifier,
+    ) {
+        val isError = state is VoicePackState.Error
+        val containerColor = if (isError) {
+            MaterialTheme.colorScheme.errorContainer
+        } else {
+            MaterialTheme.colorScheme.secondaryContainer
+        }
+        val contentColor = if (isError) {
+            MaterialTheme.colorScheme.onErrorContainer
+        } else {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        }
+
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = containerColor),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.VolumeUp,
+                            contentDescription = null,
+                            tint = contentColor,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = when (state) {
+                                is VoicePackState.Downloading -> stringResource(R.string.tts_status_downloading)
+                                VoicePackState.Verifying -> stringResource(R.string.tts_status_verifying)
+                                VoicePackState.Importing -> stringResource(R.string.tts_status_importing)
+                                is VoicePackState.Error -> stringResource(R.string.tts_status_error)
+                                else -> ""
+                            },
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = contentColor,
+                        )
+                    }
+
+                    when (state) {
+                        is VoicePackState.Downloading -> {
+                            TextButton(onClick = onCancel) {
+                                Text(stringResource(R.string.tts_action_cancel), color = contentColor)
+                            }
+                        }
+                        is VoicePackState.Error -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                TextButton(onClick = onRetry) {
+                                    Text(
+                                        stringResource(
+                                            if (state.resumableBytes > 0L) R.string.tts_action_resume else R.string.tts_action_retry,
+                                        ),
+                                        color = contentColor,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                                TextButton(onClick = onDismissError) {
+                                    Text(stringResource(R.string.close), color = contentColor)
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+
+                when (state) {
+                    is VoicePackState.Downloading -> {
+                        val total = state.totalBytes.coerceAtLeast(1L)
+                        val progress = (state.downloadedBytes.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                        val pct = (progress * 100f).toInt()
+                        val dlMb = String.format(Locale.US, "%.1f MB", state.downloadedBytes / (1024.0 * 1024.0))
+                        val totalMb = String.format(Locale.US, "%.1f MB", total / (1024.0 * 1024.0))
+                        val speed = if (state.speedBytesPerSec > 0L) {
+                            String.format(Locale.US, " · %.1f MB/s", state.speedBytesPerSec / (1024.0 * 1024.0))
+                        } else {
+                            ""
+                        }
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "$dlMb / $totalMb · $pct%$speed",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor.copy(alpha = 0.85f),
+                        )
+                    }
+                    VoicePackState.Verifying -> {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(R.string.tts_progress_verifying),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor.copy(alpha = 0.85f),
+                        )
+                    }
+                    VoicePackState.Importing -> {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(R.string.tts_progress_importing),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor.copy(alpha = 0.85f),
+                        )
+                    }
+                    is VoicePackState.Error -> {
+                        val errRes = when (state.reason) {
+                            VoicePackError.NO_SPACE -> R.string.tts_error_no_space
+                            VoicePackError.NETWORK -> R.string.tts_error_network
+                            VoicePackError.VERIFY_FAILED -> R.string.tts_error_verify
+                            VoicePackError.INVALID_FILE -> R.string.tts_error_invalid_file
+                        }
+                        Text(
+                            text = stringResource(errRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentColor,
+                        )
+                    }
+                    else -> Unit
+                }
+            }
+        }
+    }
 }

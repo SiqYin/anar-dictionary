@@ -245,4 +245,5 @@
     <string name="tts_delete_confirm_msg">ساقلاش بوشلۇقىنى بوشىتىدۇ، كېيىن خالىغان ۋاقىتتا قايتا چۈشۈرگىلى بولىدۇ.</string>
     <string name="tts_prompt_title">ئۇيغۇرچە ئاۋاز بولىقىنى چۈشۈرەمسىز؟</string>
     <string name="tts_prompt_message">ئۇيغۇرچە سۆز ۋە تەرجىمىلەرنى تورسىز ئوقۇش ئۈچۈن Meta MMS-TTS ئاۋاز بولىقى (%1$s) لازىم. ھازىر چۈشۈرەمسىز؟</string>
+    <string name="tts_install_done">ئۇيغۇرچە ئاۋاز بولىقى قاچىلىنىپ تەييار بولدى</string>
 </resources>

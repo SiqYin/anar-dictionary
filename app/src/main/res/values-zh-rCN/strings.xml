@@ -245,4 +245,5 @@
     <string name="tts_delete_confirm_msg">将释放本地存储空间，之后随时可以重新下载或从本地导入。</string>
     <string name="tts_prompt_title">下载离线维吾尔语语音包？</string>
     <string name="tts_prompt_message">离线朗读维吾尔语词条与翻译句子需要下载可选的 Meta MMS-TTS 语音包（%1$s）。下载一次即可全应用通用，是否立即下载？</string>
+    <string name="tts_install_done">维吾尔语语音包已下载并生效</string>
 </resources>

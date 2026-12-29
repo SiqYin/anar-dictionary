@@ -7,8 +7,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -18,7 +20,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -60,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import com.siqyin.anardictionary.core.tts.AnarSpeechController
 import com.siqyin.anardictionary.core.tts.UyghurTtsModelManager
+import com.siqyin.anardictionary.core.tts.VoicePackState
 import com.siqyin.anardictionary.core.uyghur.AffixGuide
 import com.siqyin.anardictionary.core.uyghur.DetectedScript
 import com.siqyin.anardictionary.data.db.DbInitState
@@ -80,6 +85,7 @@ import com.siqyin.anardictionary.ui.LocalAppLocaleState
 import com.siqyin.anardictionary.ui.LocaleHelper
 import com.siqyin.anardictionary.ui.WithAppLocale
 import com.siqyin.anardictionary.ui.components.UpdateAvailableDialog
+import com.siqyin.anardictionary.ui.components.VoicePackDownloadBanner
 import com.siqyin.anardictionary.ui.components.VoicePackDownloadPromptDialog
 import com.siqyin.anardictionary.ui.screens.AffixDetailScreen
 import com.siqyin.anardictionary.ui.screens.ConverterScreen
@@ -94,6 +100,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+
+    private val importVoiceLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            (application as AnarApplication).ttsModelManager.importLocalModel(uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,6 +155,7 @@ class MainActivity : ComponentActivity() {
             }
 
             CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides this@MainActivity,
                 LocalAppLocaleState provides appLocaleState,
                 LocalContext provides localizedContext,
                 LocalConfiguration provides localizedConfig,
@@ -155,6 +170,9 @@ class MainActivity : ComponentActivity() {
                         prefs = prefs,
                         useTraditionalChinese = resolvedLocale.isTraditionalChinese,
                         localeTag = resolvedLocale.tag,
+                        onRequestImportVoicePack = {
+                            runCatching { importVoiceLauncher.launch(arrayOf("*/*")) }
+                        },
                     )
                 }
             }
@@ -174,6 +192,7 @@ private fun AnarRootApp(
     prefs: UserPreferences,
     useTraditionalChinese: Boolean,
     localeTag: String,
+    onRequestImportVoicePack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -202,9 +221,39 @@ private fun AnarRootApp(
     val speechState by app.speechController.speechState.collectAsState()
     val voicePackState by app.speechController.voicePackState.collectAsState()
     var showVoicePackPrompt by remember { mutableStateOf(false) }
+    var pendingSpeakAfterDownload by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var dismissedBannerError by remember { mutableStateOf(false) }
+    var previousVoicePackState by remember { mutableStateOf<VoicePackState?>(null) }
+    val ttsInstallDoneMsg = stringResource(R.string.tts_install_done)
+
     val handleSpeakUyghur: (String, String) -> Unit = { text, key ->
         val started = app.speechController.speakUyghur(text, key)
-        if (!started) showVoicePackPrompt = true
+        if (!started) {
+            pendingSpeakAfterDownload = text to key
+            showVoicePackPrompt = true
+        }
+    }
+
+    LaunchedEffect(voicePackState) {
+        val prev = previousVoicePackState
+        previousVoicePackState = voicePackState
+        if (voicePackState is VoicePackState.Downloading ||
+            voicePackState is VoicePackState.Verifying ||
+            voicePackState is VoicePackState.Importing
+        ) {
+            dismissedBannerError = false
+        }
+        val wasActive = prev is VoicePackState.Downloading ||
+            prev is VoicePackState.Verifying ||
+            prev is VoicePackState.Importing
+        if (wasActive && voicePackState is VoicePackState.Installed) {
+            snackbarHostState.showSnackbar(ttsInstallDoneMsg)
+            val pending = pendingSpeakAfterDownload
+            pendingSpeakAfterDownload = null
+            if (pending != null) {
+                app.speechController.speakUyghur(pending.first, pending.second)
+            }
+        }
     }
 
     // Dictionary state
@@ -424,9 +473,12 @@ private fun AnarRootApp(
                 },
                 voicePackState = voicePackState,
                 speechState = speechState,
-                onDownloadVoicePack = { app.ttsModelManager.startDownload() },
+                onDownloadVoicePack = {
+                    dismissedBannerError = false
+                    app.ttsModelManager.startDownload()
+                },
                 onCancelVoicePackDownload = { app.ttsModelManager.cancelDownload() },
-                onImportVoicePack = { uri -> app.ttsModelManager.importLocalModel(uri) },
+                onRequestImportVoicePack = onRequestImportVoicePack,
                 onDeleteVoicePack = { app.ttsModelManager.deleteModel() },
                 onTestVoicePack = {
                     app.speechController.speakUyghur(
@@ -518,12 +570,27 @@ private fun AnarRootApp(
                     }
                 },
             ) { padding ->
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding),
                 ) {
-                    AnimatedContent(
+                    VoicePackDownloadBanner(
+                        state = voicePackState,
+                        dismissError = dismissedBannerError,
+                        onCancel = { app.ttsModelManager.cancelDownload() },
+                        onRetry = {
+                            dismissedBannerError = false
+                            app.ttsModelManager.startDownload()
+                        },
+                        onDismissError = { dismissedBannerError = true },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) {
+                        AnimatedContent(
                         targetState = currentTab,
                         transitionSpec = {
                             val dir = if (targetState > initialState) 1 else -1
@@ -799,6 +866,7 @@ private fun AnarRootApp(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -833,10 +901,13 @@ private fun AnarRootApp(
             modelSizeLabel = sizeMb,
             onDownloadNow = {
                 showVoicePackPrompt = false
+                dismissedBannerError = false
                 app.ttsModelManager.startDownload()
-                showSettings = true
             },
-            onDismiss = { showVoicePackPrompt = false },
+            onDismiss = {
+                showVoicePackPrompt = false
+                pendingSpeakAfterDownload = null
+            },
         )
     }
 }
